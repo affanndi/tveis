@@ -1,0 +1,68 @@
+# Tveis
+
+Semua tools dalam satu aplikasi — versi **Android (APK)** dan **Web**.
+
+| Bagian | Isi |
+|---|---|
+| **Unduh** | Video, foto, dan audio tanpa watermark dari TikTok, Douyin, Instagram (post/reel), YouTube*, X/Twitter, Facebook, Pinterest, Threads, Reddit. Bisa "Bagikan" link langsung dari aplikasi sosmed ke Tveis. |
+| **Profil** | Lihat profil publik Instagram, TikTok, X, YouTube, GitHub, Reddit cukup dengan username (tanpa login): foto profil HD, bio, pengikut, postingan terbaru. |
+| **Gambar** | Kompres, HD-kan (perbesar 2–4× + pertajam), ubah format/ukuran, hapus metadata GPS. |
+| **Video & audio** | Kompres video, HD-kan video (720p/1080p/2K + pertajam), video → MP3, thumbnail YouTube. |
+| **PDF** | Kompres PDF (3 tingkat), gabung PDF, gambar → PDF. |
+| **Lainnya** | Pembuat QR code. |
+
+Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke mana pun.
+
+\* YouTube diambil langsung dari HP, jadi hanya jalan di **APK** (atau di web kalau kamu punya instance cobalt sendiri, lihat bawah).
+
+---
+
+## 1. Pasang backend Google Apps Script
+
+1. Buka project Apps Script kamu di <https://script.google.com>.
+2. Hapus isi `Code.gs`, lalu tempel seluruh isi file [`apps-script/Code.gs`](apps-script/Code.gs).
+3. Pilih fungsi **`tesIzin`** di toolbar → **Run** → izinkan akses (diperlukan untuk mengambil data dari internet).
+4. **Deploy → New deployment →** ikon gerigi → **Web app**
+   - *Execute as*: **Me**
+   - *Who has access*: **Anyone**
+5. Salin **Web app URL** (berakhiran `/exec`).
+6. Tempel URL itu ke `config.json` di repo ini pada `"backendUrl"` (edit lewat web GitHub). Semua HP & web langsung memakai URL baru tanpa build ulang.
+   Atau isi manual di aplikasi: **Setelan → URL server → Tes koneksi**.
+
+> Setiap kali mengubah `Code.gs`, pilih **Deploy → Manage deployments → Edit → Version: New version**, supaya URL tetap sama.
+
+## 2. Dapatkan APK
+
+Setiap push ke `main`, workflow **Build APK** berjalan otomatis (± 3–5 menit).
+Setelah centang hijau, buka **Releases** → unduh `Tveis-1.0.X.apk` → buka di HP → izinkan "Instal dari sumber ini".
+
+Kalau build gagal, detail error otomatis dibuat sebagai **Issue** di repo.
+
+Aplikasi mengecek versi baru dari Releases tiap dibuka; tombol "Perbarui" muncul di Setelan.
+
+## 3. Versi web (GitHub Pages)
+
+1. Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Buka tab **Actions → Deploy web → Run workflow** (atau push apa saja).
+3. Web aktif di `https://affanndi.github.io/tveis/`.
+
+## Catatan teknis
+
+- **Di APK**, permintaan dikirim langsung dari HP (IP rumahan/seluler jarang diblokir), lalu jatuh ke server Apps Script kalau gagal. **Di web**, semua lewat server Apps Script karena browser membatasi CORS.
+- **Instagram** sering membatasi server Google; kalau "Profil" IG gagal di web, coba di APK.
+- **YouTube**: klien pemutar diambil dari `playerClients` di `config.json` (sama seperti Fayles). Kalau YouTube berubah, cukup update nilai itu. Video+suara dari YouTube maksimal 360p; resolusi lebih tinggi tersedia sebagai video tanpa suara + audio terpisah.
+- **cobalt (opsional)**: untuk SoundCloud, Vimeo, Twitch, Bilibili, dll., atau YouTube di versi web, pasang instance [cobalt](https://github.com/imputnet/cobalt) milikmu sendiri lalu isi `"cobaltInstances": ["https://cobalt.domainmu.com"]` di `config.json`, atau Script property `COBALT_INSTANCES` (`url|apikey`).
+- Kompres/HD video memakai perekam bawaan browser: diproses secepat video diputar. Hasilnya MP4 di Android/Chrome terbaru, atau WEBM di perangkat lama.
+- Kunci tanda tangan APK (`app/tveis.jks.b64`, sandi `tveis123`) disertakan supaya APK baru bisa memperbarui yang lama tanpa uninstall. Ganti dengan kunci sendiri kalau mau dibagikan ke publik.
+
+## Struktur
+
+```
+web/            aplikasi (HTML/CSS/JS) — dipakai web & dibundel ke APK
+apps-script/    backend Google Apps Script (Code.gs)
+app/            pembungkus Android (WebView + unduhan + share)
+config.json     URL server, instance cobalt, klien YouTube (dibaca saat app dibuka)
+ci/vendor.sh    unduh pustaka PDF/MP3/QR untuk mode offline
+```
+
+Gunakan untuk konten milikmu atau yang boleh diunduh, dan hormati hak cipta serta privasi orang lain. Ini memakai API tidak resmi yang bisa berubah sewaktu-waktu.

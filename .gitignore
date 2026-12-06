@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+app/tveis.jks
+web/vendor/
+web/config.json
+*.iml
+.idea/

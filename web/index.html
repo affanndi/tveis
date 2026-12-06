@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<meta name="description" content="Tveis — semua tools dalam satu aplikasi: unduh video & audio sosmed tanpa watermark, lihat profil publik, kompres & HD-kan gambar, video, PDF.">
+<title>Tveis</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo"><svg viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#3d8bff"/><stop offset="1" stop-color="#20d5c4"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#lg)"/><path d="M20 20h24M32 20v26" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M40 36l10 6-10 6z" fill="#fff"/></svg><span>tveis</span></div>
+    <div class="grow"></div>
+    <button class="icon-btn" id="themeBtn" aria-label="Ganti tema" data-i="moon"></button>
+  </header>
+
+  <!-- ============ UNDUH ============ -->
+  <section class="view on" id="v-dl">
+    <div class="hero">
+      <h1>Unduh tanpa watermark</h1>
+      <p>Tempel link dari TikTok, Instagram, YouTube, X, Facebook, Pinterest, Threads, Reddit, dan lainnya.</p>
+    </div>
+    <div class="card glow">
+      <div class="input-wrap">
+        <input class="input" id="dlUrl" placeholder="https://..." inputmode="url" autocomplete="off">
+        <button class="inline-btn" id="pasteBtn">Tempel</button>
+      </div>
+      <div class="seg" id="dlMode" style="margin-top:10px">
+        <button data-v="video" class="on">Video / Foto</button>
+        <button data-v="audio">Audio (MP3)</button>
+      </div>
+      <button class="btn primary block" id="dlGo"><span data-i="download"></span>Ambil media</button>
+      <div class="chips" id="dlChips"></div>
+    </div>
+    <div id="dlOut"></div>
+
+    <div class="section-title">Riwayat</div>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <!-- ============ STALK ============ -->
+  <section class="view" id="v-stalk">
+    <div class="hero">
+      <h1>Lihat profil publik</h1>
+      <p>Cukup masukkan username. Tanpa login, tanpa jejak di akunmu.</p>
+    </div>
+    <div class="card glow">
+      <div class="plat-grid" id="stalkPlat"></div>
+      <label class="lbl">Username</label>
+      <div class="input-wrap">
+        <input class="input" id="stalkUser" placeholder="contoh: natgeo" autocomplete="off" autocapitalize="off">
+        <button class="inline-btn" id="stalkPaste">Tempel</button>
+      </div>
+      <button class="btn primary block" id="stalkGo"><span data-i="search"></span>Cari profil</button>
+    </div>
+    <div id="stalkOut"></div>
+  </section>
+
+  <!-- ============ TOOLS ============ -->
+  <section class="view" id="v-tools">
+    <div class="hero">
+      <h1>Alat serba bisa</h1>
+      <p>Diproses langsung di perangkatmu. File tidak diunggah ke mana pun.</p>
+    </div>
+    <div class="section-title">Gambar</div>
+    <div class="tools" data-group="img"></div>
+    <div class="section-title">Video &amp; audio</div>
+    <div class="tools" data-group="vid"></div>
+    <div class="section-title">PDF</div>
+    <div class="tools" data-group="pdf"></div>
+    <div class="section-title">Lainnya</div>
+    <div class="tools" data-group="etc"></div>
+  </section>
+
+  <!-- ============ SETELAN ============ -->
+  <section class="view" id="v-set">
+    <div class="hero"><h1>Setelan</h1><p>Atur server Tveis dan tampilan.</p></div>
+    <div class="card">
+      <b>Server (Google Apps Script)</b>
+      <div class="note">URL Web App yang berakhiran <code>/exec</code>. Kosongkan untuk memakai URL dari config.json di repo.</div>
+      <label class="lbl">URL server</label>
+      <input class="input" id="setBackend" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="setSave">Simpan</button>
+        <button class="btn" id="setTest">Tes koneksi</button>
+      </div>
+      <div class="note" id="setStatus"></div>
+    </div>
+    <div class="card">
+      <b>Tampilan</b>
+      <div class="seg" id="setTheme" style="margin-top:10px">
+        <button data-v="dark">Gelap</button><button data-v="light">Terang</button><button data-v="auto">Otomatis</button>
+      </div>
+    </div>
+    <div class="card">
+      <b>Data</b>
+      <div class="row" style="margin-top:10px"><button class="btn" id="clearHist">Hapus riwayat</button></div>
+    </div>
+    <div class="card" id="updCard">
+      <b>Tentang</b>
+      <div class="note" id="about"></div>
+      <button class="btn block hidden" id="updBtn"></button>
+    </div>
+    <div class="footer">Gunakan untuk konten milikmu atau yang boleh diunduh.<br>Hormati hak cipta dan privasi orang lain.</div>
+  </section>
+</div>
+
+<nav class="nav"><div class="in">
+  <button class="on" data-v="v-dl"><span data-i="download"></span>Unduh</button>
+  <button data-v="v-stalk"><span data-i="user"></span>Profil</button>
+  <button data-v="v-tools"><span data-i="grid"></span>Alat</button>
+  <button data-v="v-set"><span data-i="gear"></span>Setelan</button>
+</div></nav>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"><div class="inner"><div class="grab"></div><div id="sheetBody"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="icons.js"></script>
+<script src="app.js"></script>
+<script src="tools.js"></script>
+</body>
+</html>

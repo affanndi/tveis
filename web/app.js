@@ -1,0 +1,703 @@
+/* =========================================================
+ * TVEIS — inti aplikasi
+ * ========================================================= */
+'use strict';
+
+const REPO = 'affanndi/tveis';
+const CONFIG_REMOTE = `https://raw.githubusercontent.com/${REPO}/main/config.json`;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('tveis.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('tveis.' + k, JSON.stringify(v)); } catch {} }
+};
+const fmtNum = (n) => {
+  if (n == null || n === '') return '-';
+  if (typeof n === 'string' && !/^\d+$/.test(n)) return n;
+  n = Number(n);
+  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.', ',') + ' M';
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.', ',') + ' jt';
+  if (n >= 1e4) return (n / 1e3).toFixed(0) + ' rb';
+  return n.toLocaleString('id-ID');
+};
+const fmtSize = (b) => {
+  if (!b && b !== 0) return '';
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(0) + ' KB';
+  return (b / 1048576).toFixed(b < 10485760 ? 2 : 1) + ' MB';
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- jembatan Android ---------- */
+const Native = window.TveisNative || null;
+const IS_APP = !!Native;
+const _cbs = {};
+let _cbN = 0;
+window.__tveisCb = (id, ok, payload) => {
+  const c = _cbs[id]; delete _cbs[id];
+  if (c) ok ? c.res(payload) : c.rej(new Error(payload));
+};
+function nativeCall(method, ...args) {
+  return new Promise((res, rej) => {
+    const id = 'c' + (++_cbN);
+    _cbs[id] = { res, rej };
+    try { Native[method](id, ...args); } catch (e) { delete _cbs[id]; rej(e); }
+  });
+}
+
+/* ---------- HTTP: native (tanpa CORS) di APK, fetch di web ---------- */
+async function http(url, opt = {}) {
+  const method = (opt.method || 'GET').toUpperCase();
+  if (IS_APP && Native.http) {
+    const raw = await nativeCall('http', url, method, JSON.stringify(opt.headers || {}), opt.body || '');
+    const r = JSON.parse(raw);
+    return { code: r.code, text: r.text, url: r.url };
+  }
+  let res;
+  try { res = await fetch(url, { method, headers: opt.headers, body: method === 'GET' ? undefined : opt.body }); }
+  catch { throw new Error(`Tidak bisa terhubung ke ${new URL(url).host} (cek internet, atau layanan menolak akses dari browser).`); }
+  return { code: res.status, text: await res.text(), url: res.url };
+}
+async function httpJson(url, opt) {
+  const r = await http(url, opt);
+  try { return JSON.parse(r.text); } catch { throw new Error(`Respon tidak valid (${r.code}) dari ${new URL(url).host}`); }
+}
+
+/* ---------- konfigurasi ---------- */
+let CONFIG = { backendUrl: '', cobaltInstances: [], playerClients: [] };
+async function loadConfig() {
+  const cached = store.get('config', null);
+  if (cached) CONFIG = { ...CONFIG, ...cached };
+  for (const u of [CONFIG_REMOTE + '?t=' + Math.floor(Date.now() / 6e5), 'config.json']) {
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); CONFIG = { ...CONFIG, ...j }; store.set('config', j); break; }
+    } catch {}
+  }
+}
+const backendUrl = () => (store.get('backend', '') || CONFIG.backendUrl || '').trim();
+
+async function api(action, params = {}) {
+  const base = backendUrl();
+  if (!base) throw new Error('NO_BACKEND');
+  const q = new URLSearchParams({ action, ...params }).toString();
+  const r = await http(base + (base.includes('?') ? '&' : '?') + q);
+  let j;
+  try { j = JSON.parse(r.text); } catch { throw new Error('Server Tveis tidak merespon dengan benar. Cek URL di Setelan (harus deploy "Anyone").'); }
+  if (!j.ok) throw new Error(j.error || 'Gagal');
+  return j.data;
+}
+
+/* ---------- UI dasar ---------- */
+function hydrateIcons(root = document) {
+  $$('[data-i]', root).forEach((el) => { if (!el.dataset.done) { el.innerHTML = I[el.dataset.i] || ''; el.dataset.done = 1; el.style.display = 'inline-flex'; } });
+}
+let _toastT;
+function toast(msg, ms = 2400) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(_toastT); _toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
+function busy(btn, on, label) {
+  if (on) { btn.dataset.html = btn.innerHTML; btn.innerHTML = `<div class="spin"></div>${label || 'Memproses…'}`; btn.disabled = true; }
+  else { btn.innerHTML = btn.dataset.html || btn.innerHTML; btn.disabled = false; }
+}
+function openSheet(html, onClose) {
+  $('#sheetBody').innerHTML = html; hydrateIcons($('#sheetBody'));
+  $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
+  $('#sheet').scrollTop = 0;
+  openSheet._close = onClose;
+  history.pushState({ sheet: 1 }, '');
+}
+function closeSheet(fromPop) {
+  if (!$('#sheet').classList.contains('on')) return;
+  $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on');
+  if (openSheet._close) try { openSheet._close(); } catch {}
+  openSheet._close = null;
+  setTimeout(() => { if (!$('#sheet').classList.contains('on')) $('#sheetBody').innerHTML = ''; }, 300);
+  if (!fromPop && history.state && history.state.sheet) history.back();
+}
+window.addEventListener('popstate', () => closeSheet(true));
+$('#sheetBg').addEventListener('click', () => closeSheet());
+
+function showView(id) {
+  $$('.view').forEach((v) => v.classList.toggle('on', v.id === id));
+  $$('.nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === id));
+  window.scrollTo({ top: 0 });
+  store.set('view', id);
+}
+$$('.nav button').forEach((b) => b.addEventListener('click', () => showView(b.dataset.v)));
+
+function segment(el, onChange) {
+  $$('button', el).forEach((b) => b.addEventListener('click', () => {
+    $$('button', el).forEach((x) => x.classList.toggle('on', x === b));
+    onChange && onChange(b.dataset.v);
+  }));
+  return () => ($('button.on', el) || {}).dataset?.v;
+}
+
+/* ---------- tema ---------- */
+function applyTheme(t) {
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('light', !dark);
+  $('meta[name=theme-color]').content = dark ? '#0b0c10' : '#f4f5f9';
+  $('#themeBtn').innerHTML = dark ? I.sun : I.moon;
+  $$('#setTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === t));
+  try { Native && Native.setDark && Native.setDark(dark); } catch {}
+}
+let theme = store.get('theme', 'dark');
+$('#themeBtn').addEventListener('click', () => { theme = document.documentElement.classList.contains('light') ? 'dark' : 'light'; store.set('theme', theme); applyTheme(theme); });
+segment($('#setTheme'), (v) => { theme = v; store.set('theme', v); applyTheme(v); });
+
+/* ---------- clipboard ---------- */
+async function readClipboard() {
+  try { if (IS_APP && Native.clipboard) return Native.clipboard() || ''; } catch {}
+  try { return await navigator.clipboard.readText(); } catch { toast('Izinkan akses clipboard, atau tempel manual'); return ''; }
+}
+async function copyText(t) {
+  try { if (IS_APP && Native.copy) { Native.copy(t); toast('Disalin'); return; } } catch {}
+  try { await navigator.clipboard.writeText(t); toast('Disalin'); } catch { toast('Gagal menyalin'); }
+}
+function openExternal(url) {
+  if (IS_APP && Native.openUrl) Native.openUrl(url); else window.open(url, '_blank', 'noopener');
+}
+
+/* =========================================================
+ * Menyimpan file
+ * ========================================================= */
+function guessMime(name) {
+  const e = (name.split('.').pop() || '').toLowerCase();
+  return { mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf', wav: 'audio/wav' }[e] || 'application/octet-stream';
+}
+
+async function saveUrl(url, filename, headers) {
+  filename = filename || ('tveis_' + Date.now());
+  if (IS_APP && Native.download) {
+    const r = Native.download(url, filename, JSON.stringify(headers || {}));
+    if (r && r !== 'ok') throw new Error(r);
+    toast('Mengunduh ke folder Download/Tveis…');
+    return;
+  }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const blob = await res.blob();
+    await saveBlob(blob, filename);
+  } catch {
+    toast('Membuka di tab baru — tekan lama/⋮ lalu "Simpan"');
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
+async function saveBlob(blob, filename) {
+  if (IS_APP && Native.saveStart) {
+    const id = Native.saveStart(filename, blob.type || guessMime(filename));
+    if (!id || id.startsWith('ERR')) throw new Error(id || 'Gagal menyimpan');
+    const CH = 768 * 1024;
+    for (let o = 0; o < blob.size; o += CH) {
+      const b64 = await new Promise((res, rej) => {
+        const fr = new FileReader();
+        fr.onload = () => res(String(fr.result).split(',')[1] || '');
+        fr.onerror = rej;
+        fr.readAsDataURL(blob.slice(o, o + CH));
+      });
+      const r = Native.saveChunk(id, b64);
+      if (r !== 'ok') throw new Error(r);
+    }
+    const done = Native.saveEnd(id);
+    if (done && done.startsWith('ERR')) throw new Error(done);
+    toast('Tersimpan di Download/Tveis');
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+/* =========================================================
+ * Mesin ekstraksi lokal (dipakai APK & sebagai cadangan web)
+ * ========================================================= */
+const UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const IG_APP_ID = '936619743392459';
+
+function detectPlatform(url) {
+  const h = String(url).toLowerCase();
+  const m = [['tiktok', /tiktok\.com|douyin\.com/], ['instagram', /instagram\.com|instagr\.am/], ['facebook', /facebook\.com|fb\.watch|fb\.com/],
+    ['twitter', /twitter\.com|x\.com\//], ['youtube', /youtube\.com|youtu\.be/], ['pinterest', /pinterest\.|pin\.it/], ['reddit', /reddit\.com|redd\.it/],
+    ['threads', /threads\.net|threads\.com/], ['soundcloud', /soundcloud\.com/]];
+  for (const [k, re] of m) if (re.test(h)) return k;
+  return 'other';
+}
+const unesc = (s) => (s || '').replace(/\\u0026/g, '&').replace(/\\u003C/gi, '<').replace(/\\u003E/gi, '>').replace(/\\u0025/g, '%').replace(/\\\//g, '/').replace(/&amp;/g, '&');
+const safeName = (s) => String(s || 'tveis').replace(/[^\w\- ]+/g, '').trim().slice(0, 60).replace(/\s+/g, '_') || 'tveis';
+const ytId = (u) => (String(u).match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/|\/v\/)([\w-]{11})/) || [])[1];
+
+const Engine = {
+  async tiktok(url, mode) {
+    const j = await httpJson('https://www.tikwm.com/api/?hd=1&url=' + encodeURIComponent(url));
+    if (j.code !== 0 || !j.data) throw new Error('TikTok: ' + (j.msg || 'gagal'));
+    const d = j.data;
+    const abs = (u) => (!u ? '' : /^https?:/.test(u) ? u : 'https://www.tikwm.com' + u);
+    const base = safeName(((d.author && d.author.unique_id) || 'tiktok') + '_' + d.id);
+    const items = [];
+    if (d.images && d.images.length) d.images.forEach((im, i) => items.push({ type: 'image', label: 'Foto ' + (i + 1), url: abs(im), filename: `${base}_${i + 1}.jpg` }));
+    else {
+      if (d.hdplay) items.push({ type: 'video', label: 'Video HD tanpa watermark', url: abs(d.hdplay), filename: base + '_hd.mp4', size: d.hd_size });
+      if (d.play) items.push({ type: 'video', label: 'Video tanpa watermark', url: abs(d.play), filename: base + '.mp4', size: d.size });
+      if (d.wmplay) items.push({ type: 'video', label: 'Video (dengan watermark)', url: abs(d.wmplay), filename: base + '_wm.mp4', size: d.wm_size });
+    }
+    const music = (d.music_info && d.music_info.play) || d.music;
+    if (music) items.push({ type: 'audio', label: 'Audio / musik', url: abs(music), filename: base + '.mp3' });
+    return { platform: 'tiktok', title: d.title, thumb: abs(d.origin_cover || d.cover), author: d.author ? `${d.author.nickname} (@${d.author.unique_id})` : '', items,
+      stats: { views: d.play_count, likes: d.digg_count, comments: d.comment_count, shares: d.share_count } };
+  },
+
+  async twitter(url) {
+    const id = (url.match(/status(?:es)?\/(\d+)/) || [])[1];
+    if (!id) throw new Error('Link X tidak valid');
+    const j = await httpJson('https://api.fxtwitter.com/i/status/' + id);
+    const t = j.tweet; if (!t) throw new Error('X: ' + (j.message || 'tidak ditemukan'));
+    const base = safeName(((t.author && t.author.screen_name) || 'x') + '_' + t.id);
+    const items = [];
+    const media = (t.media && t.media.all) || [];
+    media.forEach((md, i) => {
+      if (md.type === 'video' || md.type === 'gif') {
+        const vars = (md.variants || []).filter((v) => /mp4/.test(v.content_type || v.url)).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+        if (vars.length) vars.forEach((v, k) => items.push({ type: 'video', label: `${md.type === 'gif' ? 'GIF' : 'Video'} ${i + 1}${v.bitrate ? ' · ' + Math.round(v.bitrate / 1000) + ' kbps' : ''}`, url: v.url, filename: `${base}_${i + 1}_${k}.mp4` }));
+        else items.push({ type: 'video', label: 'Video ' + (i + 1), url: md.url, filename: `${base}_${i + 1}.mp4` });
+      } else if (md.type === 'photo') items.push({ type: 'image', label: 'Foto ' + (i + 1), url: md.url.replace(/(\?.*)?$/, '?name=orig'), filename: `${base}_${i + 1}.jpg` });
+    });
+    return { platform: 'twitter', title: t.text, author: t.author ? `${t.author.name} (@${t.author.screen_name})` : '', thumb: media[0] && (media[0].thumbnail_url || media[0].url), items };
+  },
+
+  async instagram(url) {
+    const code = (url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/) || [])[1];
+    if (!code) throw new Error('Link Instagram harus post/reel');
+    const r = await http(`https://www.instagram.com/p/${code}/embed/captioned/`, { headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'en-US' } });
+    let flat = r.text;
+    for (let k = 0; k < 3; k++) flat = flat.replace(/\\\\/g, '\\').replace(/\\\//g, '/').replace(/\\"/g, '"');
+    const items = [], seen = new Set();
+    const add = (type, u, label) => { u = unesc(u); if (!u || seen.has(u)) return; seen.add(u); items.push({ type, label, url: u, filename: `ig_${code}_${items.length + 1}.${type === 'video' ? 'mp4' : 'jpg'}` }); };
+    for (const m of flat.matchAll(/"video_url"\s*:\s*"([^"]+)"/g)) add('video', m[1], 'Video ' + (items.length + 1));
+    if (!items.length) for (const m of flat.matchAll(/"display_url"\s*:\s*"([^"]+)"/g)) add('image', m[1], 'Foto ' + (items.length + 1));
+    if (!items.length) { const m = r.text.match(/class="EmbeddedMediaImage"[^>]*src="([^"]+)"/); if (m) add('image', m[1], 'Foto'); }
+    if (!items.length) throw new Error('Instagram: media tidak terbaca (akun privat?)');
+    const author = (r.text.match(/class="UsernameText"[^>]*>([^<]+)</) || [])[1] || '';
+    const cap = ((r.text.match(/class="Caption"[^>]*>([\s\S]*?)<div/) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return { platform: 'instagram', title: cap.slice(0, 200), author, thumb: items[0].type === 'image' ? items[0].url : '', items };
+  },
+
+  async facebook(url) {
+    const r = await http(url, { headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'en-US', 'Sec-Fetch-Mode': 'navigate' } });
+    const html = r.text;
+    const pick = (keys) => { for (const k of keys) { const m = html.match(new RegExp(`"${k}"\\s*:\\s*"([^"]+)"`)); if (m) return unesc(m[1]); } return ''; };
+    const hd = pick(['browser_native_hd_url', 'playable_url_quality_hd', 'hd_src', 'hd_src_no_ratelimit']);
+    const sd = pick(['browser_native_sd_url', 'playable_url', 'sd_src', 'sd_src_no_ratelimit']);
+    const items = [];
+    if (hd) items.push({ type: 'video', label: 'Video HD', url: hd, filename: `fb_${Date.now()}_hd.mp4` });
+    if (sd) items.push({ type: 'video', label: 'Video SD', url: sd, filename: `fb_${Date.now()}.mp4` });
+    if (!items.length) throw new Error('Facebook: video tidak ditemukan (harus publik)');
+    return { platform: 'facebook', title: (html.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || '', thumb: unesc((html.match(/<meta property="og:image" content="([^"]*)"/) || [])[1] || ''), items };
+  },
+
+  async pinterest(url) {
+    const r = await http(url, { headers: { 'User-Agent': UA_DESKTOP } });
+    const html = r.text, items = [];
+    let vids = html.match(/https:\/\/v1\.pinimg\.com\/videos\/[^"\\]+?\.mp4/g) || [];
+    if (!vids.length) { const h = html.match(/https:\/\/v1\.pinimg\.com\/videos\/[^"\\]+?\.m3u8/); if (h) vids = [h[0].replace('/hls/', '/720p/').replace('.m3u8', '.mp4')]; }
+    const best = vids.sort((a, b) => (/720p|expMp4/.test(b) ? 1 : 0) - (/720p|expMp4/.test(a) ? 1 : 0))[0];
+    if (best) items.push({ type: 'video', label: 'Video', url: best, filename: `pin_${Date.now()}.mp4` });
+    let img = (html.match(/https:\/\/i\.pinimg\.com\/originals\/[^"\\]+/) || [])[0];
+    if (!img) { const a = (html.match(/https:\/\/i\.pinimg\.com\/(?:736x|564x)\/[^"\\]+/) || [])[0]; if (a) img = a.replace(/\/(736x|564x)\//, '/originals/'); }
+    if (img) items.push({ type: 'image', label: 'Gambar asli', url: img, filename: `pin_${Date.now()}.jpg` });
+    if (!items.length) throw new Error('Pinterest: media tidak ditemukan');
+    return { platform: 'pinterest', title: (html.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || '', thumb: img || '', items };
+  },
+
+  async reddit(url) {
+    const clean = url.replace(/\?.*$/, '').replace(/\/$/, '');
+    const j = await httpJson(clean + '.json?raw_json=1', { headers: { 'User-Agent': 'tveis/1.0' } });
+    let p = j[0].data.children[0].data;
+    if (p.crosspost_parent_list && p.crosspost_parent_list.length) p = p.crosspost_parent_list[0];
+    const items = [];
+    const v = p.secure_media && p.secure_media.reddit_video;
+    if (v) {
+      items.push({ type: 'video', label: `Video ${v.height || ''}p`, url: v.fallback_url.replace(/\?.*$/, ''), filename: `reddit_${p.id}.mp4` });
+      items.push({ type: 'audio', label: 'Audio', url: v.fallback_url.replace(/DASH_[^/?]+.*$/, '') + 'DASH_AUDIO_128.mp4', filename: `reddit_${p.id}_audio.mp4` });
+    }
+    if (p.is_gallery && p.media_metadata) Object.values(p.media_metadata).forEach((mm, i) => { if (mm.s) items.push({ type: 'image', label: 'Gambar ' + (i + 1), url: mm.s.u || mm.s.gif, filename: `reddit_${p.id}_${i + 1}.jpg` }); });
+    if (!items.length && /\.(jpg|jpeg|png|gif|webp)$/i.test(p.url)) items.push({ type: 'image', label: 'Gambar', url: p.url, filename: `reddit_${p.id}${p.url.match(/\.\w+$/)[0]}` });
+    if (!items.length) throw new Error('Reddit: tidak ada media');
+    return { platform: 'reddit', title: p.title, author: 'u/' + p.author, thumb: /^http/.test(p.thumbnail || '') ? p.thumbnail : '', items };
+  },
+
+  async threads(url) {
+    const r = await http(url, { headers: { 'User-Agent': UA_DESKTOP } });
+    const items = [], seen = new Set();
+    for (const m of r.text.matchAll(/"video_versions":\[\{[^\]]*?"url":"([^"]+)"/g)) { const u = unesc(m[1]); if (!seen.has(u)) { seen.add(u); items.push({ type: 'video', label: 'Video ' + (items.length + 1), url: u, filename: `threads_${Date.now()}_${items.length}.mp4` }); } }
+    if (!items.length) for (const m of r.text.matchAll(/"image_versions2":\{"candidates":\[\{[^\]]*?"url":"([^"]+)"/g)) { const u = unesc(m[1]); if (!seen.has(u)) { seen.add(u); items.push({ type: 'image', label: 'Foto ' + (items.length + 1), url: u, filename: `threads_${Date.now()}_${items.length}.jpg` }); } }
+    if (!items.length) throw new Error('Threads: media tidak ditemukan');
+    return { platform: 'threads', title: '', items };
+  },
+
+  /* YouTube langsung dari HP (APK) memakai klien InnerTube dari config.json */
+  async youtube(url, mode) {
+    const id = ytId(url);
+    if (!id) throw new Error('Link YouTube tidak valid');
+    const clients = (CONFIG.playerClients && CONFIG.playerClients.length) ? CONFIG.playerClients : [
+      { name: 'ANDROID_VR', id: 28, version: '1.62.27', userAgent: 'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip', deviceMake: 'Oculus', deviceModel: 'Quest 3', osName: 'Android', osVersion: '12L', androidSdkVersion: 32 }
+    ];
+    let last = 'tidak bisa diputar';
+    for (const c of clients) {
+      const client = { clientName: c.name, clientVersion: c.version, hl: 'en', gl: 'US' };
+      ['deviceMake', 'deviceModel', 'osName', 'osVersion', 'androidSdkVersion'].forEach((k) => { if (c[k] != null) client[k] = c[k]; });
+      const body = JSON.stringify({ context: { client }, videoId: id, contentCheckOk: true, racyCheckOk: true });
+      let j;
+      try {
+        j = await httpJson('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+          method: 'POST', body,
+          headers: { 'Content-Type': 'application/json', 'User-Agent': c.userAgent, 'X-YouTube-Client-Name': String(c.id), 'X-YouTube-Client-Version': c.version, 'Origin': 'https://www.youtube.com' }
+        });
+      } catch (e) { last = e.message; continue; }
+      if (!j.playabilityStatus || j.playabilityStatus.status !== 'OK' || !j.streamingData) { last = (j.playabilityStatus && (j.playabilityStatus.reason || j.playabilityStatus.status)) || last; continue; }
+      const vd = j.videoDetails || {};
+      const base = safeName(vd.title || id);
+      const hdr = { 'User-Agent': c.userAgent };
+      const items = [];
+      const muxed = (j.streamingData.formats || []).filter((f) => f.url).sort((a, b) => (b.height || 0) - (a.height || 0));
+      const adapt = (j.streamingData.adaptiveFormats || []).filter((f) => f.url);
+      const audios = adapt.filter((f) => /^audio\//.test(f.mimeType)).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+      const vids = adapt.filter((f) => /^video\/mp4/.test(f.mimeType)).sort((a, b) => (b.height || 0) - (a.height || 0) || (b.bitrate || 0) - (a.bitrate || 0));
+      const audioItems = [];
+      const m4a = audios.find((a) => /audio\/mp4/.test(a.mimeType));
+      const webm = audios.find((a) => /audio\/webm/.test(a.mimeType));
+      if (m4a) audioItems.push({ type: 'audio', label: `Audio M4A · ${Math.round((m4a.averageBitrate || m4a.bitrate) / 1000)} kbps`, url: m4a.url, filename: base + '.m4a', size: +m4a.contentLength, headers: hdr });
+      if (webm) audioItems.push({ type: 'audio', label: `Audio Opus · ${Math.round((webm.averageBitrate || webm.bitrate) / 1000)} kbps`, url: webm.url, filename: base + '.webm', size: +webm.contentLength, headers: hdr });
+      if (mode === 'audio') items.push(...audioItems);
+      muxed.forEach((f) => items.push({ type: 'video', label: `Video ${f.qualityLabel || f.height + 'p'} (dengan suara)`, url: f.url, filename: `${base}_${f.height || ''}p.mp4`, size: +f.contentLength, headers: hdr }));
+      const seenH = new Set();
+      vids.forEach((f) => { if (seenH.has(f.height) || f.height <= 360) return; seenH.add(f.height); items.push({ type: 'video', label: `Video ${f.qualityLabel} (tanpa suara)`, url: f.url, filename: `${base}_${f.height}p_video.mp4`, size: +f.contentLength, headers: hdr }); });
+      if (mode !== 'audio') items.push(...audioItems);
+      const th = (vd.thumbnail && vd.thumbnail.thumbnails) || [];
+      return { platform: 'youtube', title: vd.title, author: vd.author, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, items,
+        note: 'YouTube hanya memberi video+suara hingga 360p. Kualitas lebih tinggi terpisah dari audionya; gabungkan di editor video, atau unduh audionya juga.',
+        stats: { views: vd.viewCount } };
+    }
+    throw new Error('YouTube: ' + last);
+  }
+};
+
+async function extract(url, mode) {
+  const platform = detectPlatform(url);
+  const errors = [];
+  const local = Engine[platform];
+  // Di APK: coba langsung dari HP dulu (IP rumahan jarang diblokir)
+  if (IS_APP && local) { try { return await local(url, mode); } catch (e) { errors.push(e.message); } }
+  if (backendUrl()) { try { return await api('download', { url, mode }); } catch (e) { errors.push(e.message); } }
+  // Web tanpa server: hanya layanan yang mengizinkan CORS
+  if (!IS_APP && ['tiktok', 'twitter'].includes(platform)) { try { return await local(url, mode); } catch (e) { errors.push(e.message); } }
+  if (!errors.length) {
+    if (platform === 'youtube') throw new Error('YouTube hanya bisa diunduh dari aplikasi Android Tveis (atau isi instance cobalt di server).');
+    throw new Error('Server Tveis belum diatur. Buka Setelan dan isi URL Google Apps Script.');
+  }
+  throw new Error([...new Set(errors)].join('\n'));
+}
+
+/* =========================================================
+ * Halaman UNDUH
+ * ========================================================= */
+const getMode = segment($('#dlMode'));
+$('#dlChips').innerHTML = ['TikTok', 'Instagram', 'YouTube', 'X', 'Facebook', 'Pinterest', 'Threads', 'Reddit', 'Douyin', 'SoundCloud*'].map((t) => `<span class="chip">${t}</span>`).join('');
+$('#pasteBtn').addEventListener('click', async () => { const t = await readClipboard(); if (t) { $('#dlUrl').value = t.trim(); $('#dlUrl').dispatchEvent(new Event('input')); } });
+$('#dlUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#dlGo').click(); });
+$('#dlUrl').addEventListener('input', () => {
+  const p = detectPlatform($('#dlUrl').value);
+  $$('#dlChips .chip').forEach((c) => c.classList.toggle('on', PLATFORMS[p] && c.textContent.replace('*', '').startsWith(PLATFORMS[p].name)));
+});
+
+const itemIcon = (t) => (t === 'audio' ? I.music : t === 'image' ? I.image : I.video);
+
+function renderMedia(r, srcUrl) {
+  const p = PLATFORMS[r.platform] || PLATFORMS.other;
+  const st = r.stats || {};
+  const statLine = [st.views != null && `${fmtNum(st.views)} tayang`, st.likes != null && `${fmtNum(st.likes)} suka`, st.comments != null && `${fmtNum(st.comments)} komentar`].filter(Boolean).join(' · ');
+  const many = r.items.filter((i) => i.type === 'image').length > 1;
+  return `<div class="card result">
+    <div class="media-head">
+      ${r.thumb ? `<img class="thumb" src="${esc(r.thumb)}" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="thumb" style="display:grid;place-items:center">${platIcon(r.platform)}</div>`}
+      <div style="min-width:0">
+        <div class="sub" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="width:18px;height:18px;display:inline-flex">${platIcon(r.platform)}</span>${p.name}</div>
+        <h3>${esc(r.title || 'Tanpa judul')}</h3>
+        ${r.author ? `<div class="sub">${esc(r.author)}</div>` : ''}
+        ${statLine ? `<div class="sub">${statLine}</div>` : ''}
+      </div>
+    </div>
+    <div class="items">
+      ${r.items.map((it, i) => `<div class="item">
+        ${it.type === 'image' ? `<img class="prev" src="${esc(it.url)}" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ic',innerHTML:I.image}))">` : `<div class="ic">${itemIcon(it.type)}</div>`}
+        <div class="meta"><b>${esc(it.label)}</b><small>${esc(it.filename || '')}${it.size ? ' · ' + fmtSize(+it.size) : ''}</small></div>
+        <button class="btn sm" data-prev="${i}" title="Pratinjau">${I.eye}</button>
+        <button class="btn sm primary" data-dl="${i}">${I.download}</button>
+      </div>`).join('')}
+    </div>
+    ${many ? `<button class="btn block" id="dlAll">${I.photos} Unduh semua foto</button>` : ''}
+    ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm" id="copySrc">${I.copy} Salin link</button>
+      <button class="btn sm" id="openSrc">${I.ext} Buka asli</button>
+    </div>
+  </div>`;
+}
+
+function previewItem(it) {
+  const tag = it.type === 'video' ? `<video src="${esc(it.url)}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:14px;background:#000"></video>`
+    : it.type === 'audio' ? `<audio src="${esc(it.url)}" controls autoplay style="width:100%"></audio>`
+    : `<img src="${esc(it.url)}" referrerpolicy="no-referrer" style="width:100%;border-radius:14px">`;
+  openSheet(`<div class="sheet-head"><h2>${esc(it.label)}</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>${tag}
+    <button class="btn primary block" id="pvDl">${I.download} Unduh</button>`);
+  $('#pvDl').onclick = () => saveUrl(it.url, it.filename, it.headers).catch((e) => toast(e.message));
+}
+
+async function runDownload(url) {
+  url = (url || $('#dlUrl').value).trim();
+  const m = url.match(/https?:\/\/\S+/); if (m) url = m[0];
+  if (!/^https?:\/\//.test(url)) { toast('Masukkan link yang valid'); return; }
+  $('#dlUrl').value = url;
+  const btn = $('#dlGo'); busy(btn, true, 'Mengambil…');
+  $('#dlOut').innerHTML = '<div class="skeleton"></div>';
+  try {
+    const r = await extract(url, getMode());
+    if (!r.items || !r.items.length) throw new Error('Tidak ada media yang bisa diunduh');
+    $('#dlOut').innerHTML = renderMedia(r, url);
+    $$('#dlOut [data-dl]').forEach((b) => b.addEventListener('click', async () => {
+      const it = r.items[+b.dataset.dl]; busy(b, true, '');
+      try { await saveUrl(it.url, it.filename, it.headers); } catch (e) { toast(e.message); }
+      busy(b, false);
+    }));
+    $$('#dlOut [data-prev]').forEach((b) => b.addEventListener('click', () => previewItem(r.items[+b.dataset.prev])));
+    const all = $('#dlAll');
+    if (all) all.onclick = async () => { busy(all, true, 'Mengunduh…'); for (const it of r.items.filter((x) => x.type === 'image')) { try { await saveUrl(it.url, it.filename, it.headers); } catch {} await sleep(350); } busy(all, false); };
+    $('#copySrc').onclick = () => copyText(url);
+    $('#openSrc').onclick = () => openExternal(url);
+    addHistory({ url, title: r.title || url, platform: r.platform, thumb: r.thumb, t: Date.now() });
+  } catch (e) {
+    $('#dlOut').innerHTML = `<div class="card result"><div class="err">${esc(e.message)}</div></div>`;
+  }
+  busy(btn, false);
+}
+$('#dlGo').addEventListener('click', () => runDownload());
+
+/* ---------- riwayat ---------- */
+function addHistory(h) {
+  const list = store.get('hist', []).filter((x) => x.url !== h.url);
+  list.unshift(h); store.set('hist', list.slice(0, 40)); renderHistory();
+}
+function renderHistory() {
+  const list = store.get('hist', []);
+  $('#hist').innerHTML = list.length ? list.map((h, i) => `<div class="item" data-h="${i}" style="cursor:pointer">
+      <div class="ic">${platIcon(h.platform)}</div>
+      <div class="meta"><b>${esc(h.title)}</b><small>${new Date(h.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</small></div>
+    </div>`).join('') : '<div class="empty">Belum ada unduhan.</div>';
+  $$('#hist [data-h]').forEach((el) => el.addEventListener('click', () => { const h = list[+el.dataset.h]; $('#dlUrl').value = h.url; window.scrollTo({ top: 0, behavior: 'smooth' }); runDownload(h.url); }));
+}
+$('#clearHist').addEventListener('click', () => { store.set('hist', []); renderHistory(); toast('Riwayat dihapus'); });
+
+/* =========================================================
+ * Halaman PROFIL (stalk)
+ * ========================================================= */
+const STALK = ['instagram', 'tiktok', 'twitter', 'youtube', 'github', 'reddit'];
+let stalkP = store.get('stalkP', 'instagram');
+$('#stalkPlat').innerHTML = STALK.map((k) => `<button class="plat ${k === stalkP ? 'on' : ''}" data-p="${k}">${platIcon(k)}${PLATFORMS[k].name}</button>`).join('');
+$$('#stalkPlat .plat').forEach((b) => b.addEventListener('click', () => {
+  stalkP = b.dataset.p; store.set('stalkP', stalkP);
+  $$('#stalkPlat .plat').forEach((x) => x.classList.toggle('on', x === b));
+}));
+$('#stalkPaste').addEventListener('click', async () => { const t = await readClipboard(); if (t) $('#stalkUser').value = t.trim(); });
+$('#stalkUser').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#stalkGo').click(); });
+
+const StalkLocal = {
+  async instagram(u) {
+    let j = null, code = 0;
+    for (const host of ['https://i.instagram.com', 'https://www.instagram.com']) {
+      const r = await http(`${host}/api/v1/users/web_profile_info/?username=${encodeURIComponent(u)}`, {
+        headers: { 'User-Agent': 'Instagram 309.0.0.40.113 Android (34/14; 420dpi; 1080x2400; Google; Pixel 8; shiba; shiba; en_US; 541635890)', 'x-ig-app-id': IG_APP_ID, Accept: '*/*' }
+      });
+      code = r.code;
+      if (r.code === 200) { try { j = JSON.parse(r.text); break; } catch {} }
+    }
+    if (!j || !j.data || !j.data.user) throw new Error(code === 404 ? 'Akun Instagram tidak ditemukan' : `Instagram membatasi permintaan (${code})`);
+    const d = j.data.user;
+    return {
+      platform: 'instagram', username: d.username, name: d.full_name, avatar: d.profile_pic_url_hd || d.profile_pic_url, bio: d.biography,
+      verified: d.is_verified, private: d.is_private, link: 'https://instagram.com/' + d.username,
+      stats: [{ label: 'Postingan', value: d.edge_owner_to_timeline_media.count }, { label: 'Pengikut', value: d.edge_followed_by.count }, { label: 'Mengikuti', value: d.edge_follow.count }],
+      extra: [{ label: 'Kategori', value: d.category_name || '-' }, { label: 'Akun bisnis', value: d.is_business_account ? 'Ya' : 'Tidak' }, { label: 'Link di bio', value: d.external_url || '-' }, { label: 'ID', value: d.id }],
+      posts: ((d.edge_owner_to_timeline_media && d.edge_owner_to_timeline_media.edges) || []).slice(0, 12).map(({ node: n }) => ({
+        thumb: n.thumbnail_src || n.display_url, url: `https://www.instagram.com/p/${n.shortcode}/`, video: n.is_video,
+        caption: ((n.edge_media_to_caption && n.edge_media_to_caption.edges[0] && n.edge_media_to_caption.edges[0].node.text) || '').slice(0, 140)
+      })),
+      proxyImages: !IS_APP
+    };
+  },
+  async tiktok(u) {
+    const j = await httpJson('https://www.tikwm.com/api/user/info?unique_id=' + encodeURIComponent(u));
+    if (j.code !== 0 || !j.data) throw new Error('TikTok: ' + (j.msg || 'akun tidak ditemukan'));
+    const us = j.data.user, st = j.data.stats;
+    let posts = [];
+    try {
+      const p = await httpJson('https://www.tikwm.com/api/user/posts?count=12&cursor=0&unique_id=' + encodeURIComponent(u));
+      if (p.code === 0 && p.data && p.data.videos) posts = p.data.videos.map((v) => ({ thumb: /^https?:/.test(v.cover) ? v.cover : 'https://www.tikwm.com' + v.cover, url: `https://www.tiktok.com/@${us.uniqueId}/video/${v.video_id}`, video: true, caption: (v.title || '').slice(0, 140) }));
+    } catch {}
+    return {
+      platform: 'tiktok', username: us.uniqueId, name: us.nickname, avatar: us.avatarLarger || us.avatarMedium, bio: us.signature, verified: us.verified, private: us.privateAccount,
+      link: 'https://www.tiktok.com/@' + us.uniqueId,
+      stats: [{ label: 'Pengikut', value: st.followerCount }, { label: 'Mengikuti', value: st.followingCount }, { label: 'Suka', value: st.heartCount || st.heart }, { label: 'Video', value: st.videoCount }],
+      extra: [{ label: 'ID', value: us.id }, { label: 'Region', value: us.region || '-' }], posts
+    };
+  },
+  async twitter(u) {
+    const j = await httpJson('https://api.fxtwitter.com/' + encodeURIComponent(u));
+    if (!j.user) throw new Error('X: akun tidak ditemukan');
+    const d = j.user;
+    return {
+      platform: 'twitter', username: d.screen_name, name: d.name, avatar: (d.avatar_url || '').replace('_normal', '_400x400'), banner: d.banner_url, bio: d.description,
+      verified: !!(d.verification && d.verification.verified), private: d.protected, link: 'https://x.com/' + d.screen_name,
+      stats: [{ label: 'Post', value: d.tweets }, { label: 'Pengikut', value: d.followers }, { label: 'Mengikuti', value: d.following }, { label: 'Suka', value: d.likes }],
+      extra: [{ label: 'Bergabung', value: d.joined || '-' }, { label: 'Lokasi', value: d.location || '-' }, { label: 'Website', value: (d.website && d.website.url) || '-' }], posts: []
+    };
+  },
+  async github(u) {
+    const j = await httpJson('https://api.github.com/users/' + encodeURIComponent(u));
+    if (!j.login) throw new Error('GitHub: ' + (j.message || 'tidak ditemukan'));
+    let posts = [];
+    try { posts = (await httpJson(`https://api.github.com/users/${encodeURIComponent(u)}/repos?sort=updated&per_page=8`)).map((r) => ({ url: r.html_url, caption: `${r.name}${r.description ? ' — ' + r.description : ''} ★${r.stargazers_count}` })); } catch {}
+    return {
+      platform: 'github', username: j.login, name: j.name || j.login, avatar: j.avatar_url, bio: j.bio, link: j.html_url,
+      stats: [{ label: 'Repo', value: j.public_repos }, { label: 'Pengikut', value: j.followers }, { label: 'Mengikuti', value: j.following }, { label: 'Gist', value: j.public_gists }],
+      extra: [{ label: 'Lokasi', value: j.location || '-' }, { label: 'Perusahaan', value: j.company || '-' }, { label: 'Blog', value: j.blog || '-' }, { label: 'Dibuat', value: (j.created_at || '').slice(0, 10) }], posts
+    };
+  }
+};
+
+async function proxImg(img) {
+  const src = img.dataset.src; if (!src || img.dataset.tried) return; img.dataset.tried = 1;
+  try { img.src = await api('img', { url: src }); } catch { img.style.opacity = 0.2; }
+}
+window.proxImg = proxImg;
+
+function renderProfile(p) {
+  const ext = (p.extra || []).filter((e) => e.value && e.value !== '-');
+  const imgAttr = (u) => `src="${esc(u)}" data-src="${esc(u)}" referrerpolicy="no-referrer" loading="lazy" onerror="proxImg(this)"`;
+  return `<div class="card result profile">
+    <div class="banner" ${p.banner ? `style="background-image:url('${esc(p.banner)}')"` : ''}></div>
+    <img class="ava" ${imgAttr(p.avatar || '')}>
+    <h2>${esc(p.name || p.username)}${p.verified ? `<span class="badge-v">${I.check}</span>` : ''}</h2>
+    <div class="uname">@${esc(p.username)} · ${PLATFORMS[p.platform].name}</div>
+    ${p.private ? `<span class="tag">${'Akun privat'}</span>` : ''}
+    <div class="stats">${(p.stats || []).map((s) => `<div class="stat"><b>${fmtNum(s.value)}</b><small>${esc(s.label)}</small></div>`).join('')}</div>
+    ${p.bio ? `<div class="bio">${esc(p.bio)}</div>` : ''}
+    ${ext.length ? `<div class="kv">${ext.map((e) => `<div><span>${esc(e.label)}</span><b>${/^https?:/.test(e.value) ? `<a href="#" data-ext="${esc(e.value)}">${esc(e.value)}</a>` : esc(e.value)}</b></div>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:12px">
+      <button class="btn sm" data-ext="${esc(p.link)}">${I.ext} Buka profil</button>
+      ${p.avatar ? `<button class="btn sm" id="dlAva">${I.download} Foto profil</button>` : ''}
+      <button class="btn sm" id="cpUser">${I.copy} Salin</button>
+    </div>
+    ${p.posts && p.posts.length ? `<div class="posts">${p.posts.map((x, i) => x.thumb
+      ? `<div class="post" data-post="${i}"><img ${imgAttr(x.thumb)}>${x.video ? `<span class="pv">${I.play}</span>` : ''}${x.caption ? `<div class="pc">${esc(x.caption)}</div>` : ''}</div>`
+      : `<div class="post text" data-post="${i}">${esc(x.caption)}</div>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+$('#stalkGo').addEventListener('click', async () => {
+  let u = $('#stalkUser').value.trim().replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '').replace(/^@/, '');
+  if (!u) { toast('Masukkan username'); return; }
+  const btn = $('#stalkGo'); busy(btn, true, 'Mencari…');
+  $('#stalkOut').innerHTML = '<div class="skeleton" style="height:260px"></div>';
+  const errs = [];
+  let p = null;
+  const local = StalkLocal[stalkP];
+  if (IS_APP && local) { try { p = await local(u); } catch (e) { errs.push(e.message); } }
+  if (!p && backendUrl()) { try { p = await api('stalk', { platform: stalkP, username: u }); } catch (e) { errs.push(e.message); } }
+  if (!p && !IS_APP && local && ['twitter', 'github', 'tiktok'].includes(stalkP)) { try { p = await local(u); } catch (e) { errs.push(e.message); } }
+  if (!p && !errs.length) errs.push('Server Tveis belum diatur. Buka Setelan dan isi URL Google Apps Script.');
+  if (p) {
+    $('#stalkOut').innerHTML = renderProfile(p);
+    $$('#stalkOut [data-ext]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openExternal(a.dataset.ext); }));
+    const ava = $('#dlAva'); if (ava) ava.onclick = () => saveUrl(p.avatar.startsWith('data:') ? p.avatar : p.avatar, `${p.platform}_${p.username}.jpg`).catch((e) => toast(e.message));
+    if (p.avatar && p.avatar.startsWith('data:') && ava) ava.onclick = async () => saveBlob(await (await fetch(p.avatar)).blob(), `${p.platform}_${p.username}.jpg`);
+    $('#cpUser').onclick = () => copyText(p.link);
+    $$('#stalkOut [data-post]').forEach((el) => el.addEventListener('click', () => {
+      const x = p.posts[+el.dataset.post];
+      if (['instagram', 'tiktok', 'youtube'].includes(p.platform)) { showView('v-dl'); $('#dlUrl').value = x.url; runDownload(x.url); }
+      else openExternal(x.url);
+    }));
+  } else {
+    $('#stalkOut').innerHTML = `<div class="card result"><div class="err">${esc([...new Set(errs)].join('\n'))}</div></div>`;
+  }
+  busy(btn, false);
+});
+
+/* =========================================================
+ * SETELAN
+ * ========================================================= */
+$('#setBackend').value = store.get('backend', '');
+$('#setSave').addEventListener('click', () => {
+  const v = $('#setBackend').value.trim();
+  if (v && !/^https:\/\/script\.google(usercontent)?\.com\//.test(v)) toast('Biasanya URL diawali https://script.google.com/');
+  store.set('backend', v); toast('Disimpan');
+});
+$('#setTest').addEventListener('click', async () => {
+  const btn = $('#setTest'); busy(btn, true, 'Menguji…');
+  store.set('backend', $('#setBackend').value.trim());
+  try { const d = await api('ping'); $('#setStatus').innerHTML = `<span class="ok">Terhubung ✓</span> versi server ${esc(d.version)}`; }
+  catch (e) { $('#setStatus').innerHTML = `<span class="err">${esc(e.message === 'NO_BACKEND' ? 'URL server masih kosong' : e.message)}</span>`; }
+  busy(btn, false);
+});
+
+async function checkUpdate() {
+  const ver = IS_APP && Native.version ? Native.version() : 'web';
+  $('#about').innerHTML = `Tveis ${esc(ver)} · ${IS_APP ? 'Android' : 'Web'}<br>Server: ${backendUrl() ? 'terpasang' : 'belum diatur'}`;
+  if (!IS_APP) return;
+  try {
+    const r = await httpJson(`https://api.github.com/repos/${REPO}/releases/latest`);
+    const latest = (r.tag_name || '').replace(/^v/, '');
+    const num = (s) => s.split('.').map(Number);
+    const [a, b] = [num(latest), num(ver)];
+    const newer = a.some((x, i) => (x || 0) > (b[i] || 0) && a.slice(0, i).every((y, k) => y === (b[k] || 0)));
+    if (latest && newer) {
+      const apk = (r.assets || []).find((x) => /\.apk$/.test(x.name));
+      const btn = $('#updBtn');
+      btn.classList.remove('hidden'); btn.classList.add('primary');
+      btn.innerHTML = `${I.download} Perbarui ke ${esc(latest)}`;
+      btn.onclick = () => (apk ? saveUrl(apk.browser_download_url, apk.name) : openExternal(r.html_url));
+      toast('Versi baru Tveis tersedia (lihat Setelan)', 3500);
+    }
+  } catch {}
+}
+
+/* ---------- link yang dibagikan dari aplikasi lain (Android) ---------- */
+window.tveisShared = (text) => {
+  const m = String(text || '').match(/https?:\/\/\S+/);
+  if (!m) return;
+  showView('v-dl'); $('#dlUrl').value = m[0]; runDownload(m[0]);
+};
+window.tveisBack = () => {
+  if ($('#sheet').classList.contains('on')) { closeSheet(); return true; }
+  if (!$('#v-dl').classList.contains('on')) { showView('v-dl'); return true; }
+  return false;
+};
+
+/* ---------- mulai ---------- */
+(async function init() {
+  hydrateIcons();
+  applyTheme(theme);
+  renderHistory();
+  const v = store.get('view', 'v-dl'); if ($('#' + v)) showView(v);
+  await loadConfig();
+  checkUpdate();
+  const q = new URLSearchParams(location.search).get('url');
+  if (q) window.tveisShared(q);
+  if (IS_APP && Native.pendingShare) { const s = Native.pendingShare(); if (s) window.tveisShared(s); }
+  if ('serviceWorker' in navigator && !IS_APP && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

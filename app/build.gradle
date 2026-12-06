@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.tveis'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.tveis'
+        minSdk 24
+        targetSdk 35
+        def build = (project.findProperty('tveisBuild') ?: '1') as int
+        versionCode build
+        versionName "1.0.${build}"
+    }
+
+    signingConfigs {
+        tveis {
+            storeFile file('tveis.jks')
+            storePassword 'tveis123'
+            keyAlias 'tveis'
+            keyPassword 'tveis123'
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.tveis
+        }
+        debug {
+            signingConfig signingConfigs.tveis
+        }
+    }
+
+    // Seluruh web app (folder /web) ikut dibundel ke dalam APK.
+    sourceSets {
+        main {
+            assets.srcDirs = ['../web']
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all { outputFileName = "Tveis-${variant.versionName}.apk" }
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}

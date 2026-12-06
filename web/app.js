@@ -78,15 +78,31 @@ async function loadConfig() {
 }
 const backendUrl = () => (store.get('backend', '') || CONFIG.backendUrl || '').trim();
 
+function parseApi(r) {
+  let j;
+  try { j = JSON.parse(r.text); } catch { throw new Error('Server Tveis tidak merespon dengan benar. Cek URL di Setelan (harus deploy "Anyone").'); }
+  if (!j.ok) {
+    if (j.auth && typeof Auth !== 'undefined') Auth.expired();
+    throw new Error(String(j.error || 'Gagal').replace(/^LOGIN_REQUIRED:\s*/, ''));
+  }
+  return j.data;
+}
+
 async function api(action, params = {}) {
   const base = backendUrl();
   if (!base) throw new Error('NO_BACKEND');
-  const q = new URLSearchParams({ action, ...params }).toString();
-  const r = await http(base + (base.includes('?') ? '&' : '?') + q);
-  let j;
-  try { j = JSON.parse(r.text); } catch { throw new Error('Server Tveis tidak merespon dengan benar. Cek URL di Setelan (harus deploy "Anyone").'); }
-  if (!j.ok) throw new Error(j.error || 'Gagal');
-  return j.data;
+  const p = { action, ...params };
+  const tok = store.get('auth', null)?.token;
+  if (tok && !p.token) p.token = tok;
+  const q = new URLSearchParams(p).toString();
+  return parseApi(await http(base + (base.includes('?') ? '&' : '?') + q));
+}
+
+/* POST (untuk login/daftar): body JSON sebagai text/plain supaya tanpa preflight CORS */
+async function apiPost(action, body = {}) {
+  const base = backendUrl();
+  if (!base) throw new Error('Server Tveis belum diatur. Buka Setelan dan isi URL Google Apps Script.');
+  return parseApi(await http(base, { method: 'POST', body: JSON.stringify({ action, ...body }), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }));
 }
 
 /* ---------- UI dasar ---------- */
@@ -140,7 +156,7 @@ function segment(el, onChange) {
 function applyTheme(t) {
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('light', !dark);
-  $('meta[name=theme-color]').content = dark ? '#0b0c10' : '#f4f5f9';
+  $('meta[name=theme-color]').content = dark ? '#07070d' : '#eef0f8';
   $('#themeBtn').innerHTML = dark ? I.sun : I.moon;
   $$('#setTheme button').forEach((b) => b.classList.toggle('on', b.dataset.v === t));
   try { Native && Native.setDark && Native.setDark(dark); } catch {}
@@ -636,6 +652,7 @@ function renderProfile(p) {
 }
 
 $('#stalkGo').addEventListener('click', async () => {
+  if (!Auth.user) { Auth.open('login', 'Lihat profil khusus member. Masuk dulu ya.'); return; }
   let u = $('#stalkUser').value.trim().replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '').replace(/^@/, '');
   if (!u) { toast('Masukkan username'); return; }
   const btn = $('#stalkGo'); busy(btn, true, 'Mencari…');
@@ -663,6 +680,141 @@ $('#stalkGo').addEventListener('click', async () => {
   }
   busy(btn, false);
 });
+
+
+/* =========================================================
+ * AKUN (login / daftar) & fitur khusus member
+ * ========================================================= */
+const Auth = {
+  get token() { return store.get('auth', null)?.token || ''; },
+  get user() { return store.get('auth', null)?.user || null; },
+  _after: null,
+
+  set(data) { store.set('auth', data); this.render(); },
+  clear() { store.set('auth', null); this.render(); },
+  expired() { if (this.user) { this.clear(); toast('Sesi berakhir, silakan masuk lagi'); } },
+
+  initial(u) { return ((u && (u.name || u.username)) || '?').trim().charAt(0).toUpperCase(); },
+
+  render() {
+    const u = this.user, b = $('#acctBtn');
+    b.classList.toggle('guest', !u);
+    $('.av', b).innerHTML = u ? esc(this.initial(u)) : I.user;
+    $('.nm', b).textContent = u ? (u.name || u.username).split(' ')[0].slice(0, 12) : 'Masuk';
+    // setelan
+    $('#acctCard').innerHTML = u
+      ? `<div class="acct-head"><div class="big">${esc(this.initial(u))}</div><div style="flex:1;min-width:0"><b>${esc(u.name || u.username)}</b><small>@${esc(u.username)} · Member</small></div></div>
+         <div class="perks">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
+         <button class="btn block" id="logoutBtn">${I.logout} Keluar</button>`
+      : `<div class="acct-head"><div class="big" style="background:var(--glass-2);color:var(--text)">${I.user}</div><div><b>Belum masuk</b><small>Masuk untuk membuka fitur khusus member</small></div></div>
+         <div class="row" style="margin-top:14px"><button class="btn primary" id="sLogin">${I.login} Masuk</button><button class="btn" id="sReg">Daftar</button></div>`;
+    hydrateIcons($('#acctCard'));
+    const lo = $('#logoutBtn'); if (lo) lo.onclick = () => this.logout();
+    const sl = $('#sLogin'); if (sl) sl.onclick = () => this.open('login');
+    const sr = $('#sReg'); if (sr) sr.onclick = () => this.open('register');
+    // halaman profil
+    $('#stalkForm').classList.toggle('hidden', !u);
+    $('#stalkLock').innerHTML = u ? '' : lockCard('Lihat profil khusus member', 'Masuk atau daftar gratis untuk melihat profil Instagram, TikTok, X, YouTube, GitHub, dan Reddit.');
+    bindLockCard($('#stalkLock'));
+    if (!u) $('#stalkOut').innerHTML = '';
+    // lencana alat
+    $$('.pro-badge').forEach((el) => { el.classList.toggle('open', !!u); el.innerHTML = u ? `${I.okc}MEMBER` : `${I.lock}PRO`; });
+  },
+
+  open(mode = 'login', reason = '', after = null) {
+    this._after = after;
+    const lg = document.querySelector('.logo svg').outerHTML.replace('<svg', '<svg class="lg"');
+    openSheet(`
+      <div class="sheet-head"><h2></h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
+      <div class="auth-hero">${lg}<h2 id="aTitle"></h2><p id="aSub"></p></div>
+      ${reason ? `<div class="note warn" style="text-align:center;margin-top:12px">${esc(reason)}</div>` : ''}
+      <div class="seg auth-tabs" id="aTabs"><button data-v="login">Masuk</button><button data-v="register">Daftar</button></div>
+      <form id="aForm" autocomplete="on">
+        <div id="aNameRow"><label class="lbl">Nama tampilan</label><input class="input" id="aName" maxlength="40" placeholder="Nama kamu" autocomplete="nickname"></div>
+        <label class="lbl">Username</label>
+        <input class="input" id="aUser" placeholder="contoh: affan_01" autocapitalize="off" autocomplete="username" required>
+        <label class="lbl">Password</label>
+        <div class="pw-wrap"><input class="input" id="aPass" type="password" placeholder="Minimal 6 karakter" autocomplete="current-password" required><button type="button" id="aEye" aria-label="Tampilkan password">${I.eye}</button></div>
+        <div class="err hidden" id="aErr"></div>
+        <button class="btn primary block" id="aGo" type="submit"></button>
+      </form>
+      <div class="auth-foot">Akun disimpan di server Tveis milikmu. Password di-hash, tidak disimpan apa adanya.</div>`);
+    const setMode = (m) => {
+      mode = m;
+      $$('#aTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+      $('#aTitle').textContent = m === 'login' ? 'Selamat datang kembali' : 'Buat akun Tveis';
+      $('#aSub').textContent = m === 'login' ? 'Masuk untuk membuka semua fitur khusus.' : 'Gratis. Cukup username & password.';
+      $('#aNameRow').classList.toggle('hidden', m === 'login');
+      $('#aPass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+      $('#aGo').innerHTML = m === 'login' ? `${I.login} Masuk` : `${I.star} Daftar sekarang`;
+      $('#aErr').classList.add('hidden');
+    };
+    segment($('#aTabs'), setMode);
+    setMode(mode);
+    $('#aEye').onclick = () => { const p = $('#aPass'); const show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('#aEye').innerHTML = show ? I.eyeOff : I.eye; };
+    $('#aForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $('#aGo'), err = $('#aErr');
+      err.classList.add('hidden');
+      const username = $('#aUser').value.trim().toLowerCase(), password = $('#aPass').value;
+      if (!/^[a-z0-9_.]{3,20}$/.test(username)) { err.textContent = 'Username 3–20 karakter: huruf kecil, angka, titik, atau garis bawah.'; err.classList.remove('hidden'); return; }
+      if (password.length < 6) { err.textContent = 'Password minimal 6 karakter.'; err.classList.remove('hidden'); return; }
+      busy(btn, true, mode === 'login' ? 'Masuk…' : 'Mendaftar…');
+      try {
+        const d = await apiPost(mode, { username, password, name: $('#aName').value.trim() });
+        this.set(d);
+        busy(btn, false);
+        closeSheet();
+        toast(mode === 'login' ? `Hai, ${d.user.name}!` : `Akun dibuat. Selamat datang, ${d.user.name}!`);
+        const fn = this._after; this._after = null;
+        if (fn) setTimeout(fn, 350);
+      } catch (ex) {
+        busy(btn, false);
+        err.textContent = ex.message; err.classList.remove('hidden');
+      }
+    };
+    setTimeout(() => $('#aUser') && $('#aUser').focus(), 350);
+  },
+
+  openAccount() {
+    const u = this.user;
+    openSheet(`<div class="sheet-head"><h2>Akun</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
+      <div class="card"><div class="acct-head"><div class="big">${esc(this.initial(u))}</div><div><b>${esc(u.name || u.username)}</b><small>@${esc(u.username)} · bergabung ${new Date(u.created).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</small></div></div>
+      <div class="perks">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div></div>
+      <button class="btn block" id="aOut">${I.logout} Keluar</button>`);
+    $('#aOut').onclick = () => { closeSheet(); this.logout(); };
+  },
+
+  async logout() {
+    const t = this.token;
+    this.clear();
+    toast('Kamu sudah keluar');
+    try { if (t) await api('logout', { token: t }); } catch {}
+  },
+
+  async verify() {
+    if (!this.token || !backendUrl()) return;
+    try { const u = await api('me'); store.set('auth', { token: this.token, user: u }); this.render(); } catch (e) { /* Auth.expired dipanggil otomatis bila token tidak valid */ }
+  }
+};
+
+const PRO_PERKS = ['Lihat profil Instagram, TikTok, X, YouTube & lainnya', 'HD-kan gambar & video', 'Video ke MP3', 'Gabung PDF'];
+
+function lockCard(title, text) {
+  return `<div class="lock-card"><div class="lk">${I.lock}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>
+    <div class="perks" style="max-width:340px;margin-left:auto;margin-right:auto">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" data-lk="login">${I.login} Masuk</button><button class="btn" data-lk="register">Daftar gratis</button></div></div>`;
+}
+function bindLockCard(root) { $$('[data-lk]', root).forEach((b) => (b.onclick = () => Auth.open(b.dataset.lk))); }
+
+/* Jalankan fn hanya bila sudah login; kalau belum, buka login lalu lanjutkan otomatis. */
+function requireLogin(featureName, fn) {
+  if (Auth.user) return fn();
+  Auth.open('login', `"${featureName}" khusus member. Masuk atau daftar gratis dulu.`, fn);
+}
+window.requireLogin = requireLogin;
+
+$('#acctBtn').addEventListener('click', () => (Auth.user ? Auth.openAccount() : Auth.open('login')));
 
 /* =========================================================
  * SETELAN
@@ -719,8 +871,10 @@ window.tveisBack = () => {
   hydrateIcons();
   applyTheme(theme);
   renderHistory();
+  Auth.render();
   const v = store.get('view', 'v-dl'); if ($('#' + v)) showView(v);
   await loadConfig();
+  Auth.verify();
   checkUpdate();
   const q = new URLSearchParams(location.search).get('url');
   if (q) window.tveisShared(q);

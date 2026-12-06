@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0c10">
+<meta name="theme-color" content="#07070d">
 <meta name="description" content="Tveis — semua tools dalam satu aplikasi: unduh video & audio sosmed tanpa watermark, lihat profil publik, kompres & HD-kan gambar, video, PDF.">
 <title>Tveis</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -11,17 +11,19 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="bg-orbs"><i></i><i></i><i></i><i></i></div>
 <div class="app">
   <header class="top">
     <div class="logo"><svg viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#3d8bff"/><stop offset="1" stop-color="#20d5c4"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#lg)"/><path d="M20 20h24M32 20v26" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M40 36l10 6-10 6z" fill="#fff"/></svg><span>tveis</span></div>
     <div class="grow"></div>
     <button class="icon-btn" id="themeBtn" aria-label="Ganti tema" data-i="moon"></button>
+    <button class="acct-btn guest" id="acctBtn" aria-label="Akun"><span class="av"></span><span class="nm">Masuk</span></button>
   </header>
 
   <!-- ============ UNDUH ============ -->
   <section class="view on" id="v-dl">
     <div class="hero">
-      <h1>Unduh tanpa watermark</h1>
+      <h1>Unduh <span class="gt">tanpa watermark</span></h1>
       <p>Tempel link dari TikTok, Instagram, YouTube, X, Facebook, Pinterest, Threads, Reddit, dan lainnya.</p>
     </div>
     <div class="card glow">
@@ -45,10 +47,11 @@
   <!-- ============ STALK ============ -->
   <section class="view" id="v-stalk">
     <div class="hero">
-      <h1>Lihat profil publik</h1>
+      <h1>Lihat <span class="gt">profil publik</span></h1>
       <p>Cukup masukkan username. Tanpa login, tanpa jejak di akunmu.</p>
     </div>
-    <div class="card glow">
+    <div id="stalkLock"></div>
+    <div class="card glow" id="stalkForm">
       <div class="plat-grid" id="stalkPlat"></div>
       <label class="lbl">Username</label>
       <div class="input-wrap">
@@ -63,7 +66,7 @@
   <!-- ============ TOOLS ============ -->
   <section class="view" id="v-tools">
     <div class="hero">
-      <h1>Alat serba bisa</h1>
+      <h1>Alat <span class="gt">serba bisa</span></h1>
       <p>Diproses langsung di perangkatmu. File tidak diunggah ke mana pun.</p>
     </div>
     <div class="section-title">Gambar</div>
@@ -78,7 +81,8 @@
 
   <!-- ============ SETELAN ============ -->
   <section class="view" id="v-set">
-    <div class="hero"><h1>Setelan</h1><p>Atur server Tveis dan tampilan.</p></div>
+    <div class="hero"><h1>Setelan</h1><p>Akun, server, dan tampilan.</p></div>
+    <div class="card" id="acctCard"></div>
     <div class="card">
       <b>Server (Google Apps Script)</b>
       <div class="note">URL Web App yang berakhiran <code>/exec</code>. Kosongkan untuk memakai URL dari config.json di repo.</div>

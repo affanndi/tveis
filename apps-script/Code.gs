@@ -13,39 +13,139 @@
  *   ?action=download&url=<link>&mode=video|audio
  *   ?action=stalk&platform=instagram|tiktok|twitter|youtube|github|reddit&username=<nama>
  *   ?action=img&url=<link gambar>     -> data URI base64 (untuk gambar yang diblokir hotlink)
+ *   POST {action:'register'|'login', username, password[, name]} -> { token, user }
+ *   ?action=me&token=...  |  ?action=logout&token=...
+ *   'stalk' wajib token (fitur khusus member)
  *
  * Opsional (Project Settings → Script properties):
  *   COBALT_INSTANCES = https://cobalt.domainmu.com|APIKEY, https://lain.com
  *   (instance cobalt milikmu sendiri untuk YouTube, SoundCloud, Vimeo, Twitch, dll)
  */
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var CONFIG_URL = 'https://raw.githubusercontent.com/affanndi/tveis/main/config.json';
 var UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var UA_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 var IG_APP_ID = '936619743392459';
 
 function doGet(e) {
-  var p = (e && e.parameter) || {};
+  return handle_((e && e.parameter) || {}, false);
+}
+
+/* POST dipakai untuk login/daftar supaya password tidak masuk ke URL. */
+function doPost(e) {
+  var body = {};
+  try { body = JSON.parse(e.postData.contents); } catch (x) {}
+  return handle_(body, true);
+}
+
+function handle_(p, isPost) {
   var out;
   try {
     switch (p.action) {
       case 'ping': out = { ok: true, data: { name: 'tveis', version: VERSION, time: new Date().toISOString() } }; break;
       case 'download': out = { ok: true, data: download_(p.url, p.mode || 'video') }; break;
-      case 'stalk': out = { ok: true, data: stalk_(p.platform, p.username) }; break;
+      case 'stalk': requireUser_(p.token); out = { ok: true, data: stalk_(p.platform, p.username) }; break;
       case 'img': out = { ok: true, data: imgProxy_(p.url) }; break;
+      case 'register': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: register_(p.username, p.password, p.name) }; break;
+      case 'login': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: login_(p.username, p.password) }; break;
+      case 'me': out = { ok: true, data: publicUser_(requireUser_(p.token)) }; break;
+      case 'logout': logout_(p.token); out = { ok: true, data: true }; break;
       default: out = { ok: false, error: 'Action tidak dikenal' };
     }
   } catch (err) {
-    out = { ok: false, error: String(err && err.message || err) };
+    var msg = String(err && err.message || err);
+    out = { ok: false, error: msg, auth: msg.indexOf('LOGIN_REQUIRED') === 0 };
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doPost(e) {
-  var body = {};
-  try { body = JSON.parse(e.postData.contents); } catch (x) {}
-  return doGet({ parameter: body });
+/* ============================================================
+ * AKUN (disimpan di Script Properties, password di-hash + salt)
+ * ============================================================ */
+var TOKEN_DAYS = 30;
+
+function props_() { return PropertiesService.getScriptProperties(); }
+
+function hash_(password, salt) {
+  var h = salt + '|' + password;
+  for (var i = 0; i < 2000; i++) {
+    h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + '|' + salt, Utilities.Charset.UTF_8));
+  }
+  return h;
+}
+
+function cleanUsername_(u) {
+  u = String(u || '').trim().toLowerCase();
+  if (!/^[a-z0-9_.]{3,20}$/.test(u)) throw new Error('Username 3–20 karakter: huruf kecil, angka, titik, atau garis bawah');
+  return u;
+}
+
+function publicUser_(user) {
+  return { username: user.username, name: user.name || user.username, created: user.created, role: user.role || 'member' };
+}
+
+function newToken_(username) {
+  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  props_().setProperty('tok_' + token, JSON.stringify({ u: username, exp: Date.now() + TOKEN_DAYS * 864e5 }));
+  return token;
+}
+
+function register_(username, password, name) {
+  var u = cleanUsername_(username);
+  password = String(password || '');
+  if (password.length < 6) throw new Error('Password minimal 6 karakter');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (props_().getProperty('user_' + u)) throw new Error('Username sudah dipakai');
+    var salt = Utilities.getUuid();
+    var user = { username: u, name: String(name || u).slice(0, 40), salt: salt, hash: hash_(password, salt), created: new Date().toISOString() };
+    props_().setProperty('user_' + u, JSON.stringify(user));
+    return { token: newToken_(u), user: publicUser_(user) };
+  } finally { lock.releaseLock(); }
+}
+
+function login_(username, password) {
+  var u = cleanUsername_(username);
+  var cache = CacheService.getScriptCache();
+  var tries = Number(cache.get('try_' + u) || 0);
+  if (tries >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi 10 menit lagi.');
+  var raw = props_().getProperty('user_' + u);
+  var user = raw ? JSON.parse(raw) : null;
+  if (!user || hash_(String(password || ''), user.salt) !== user.hash) {
+    cache.put('try_' + u, String(tries + 1), 600);
+    throw new Error('Username atau password salah');
+  }
+  cache.remove('try_' + u);
+  return { token: newToken_(u), user: publicUser_(user) };
+}
+
+function requireUser_(token) {
+  if (!token) throw new Error('LOGIN_REQUIRED: Fitur ini khusus member. Silakan masuk dulu.');
+  var raw = props_().getProperty('tok_' + token);
+  var t = raw ? JSON.parse(raw) : null;
+  if (!t || t.exp < Date.now()) {
+    if (raw) props_().deleteProperty('tok_' + token);
+    throw new Error('LOGIN_REQUIRED: Sesi berakhir. Silakan masuk lagi.');
+  }
+  var user = props_().getProperty('user_' + t.u);
+  if (!user) throw new Error('LOGIN_REQUIRED: Akun tidak ditemukan.');
+  return JSON.parse(user);
+}
+
+function logout_(token) {
+  if (token) props_().deleteProperty('tok_' + token);
+}
+
+/* Jalankan manual dari editor sesekali untuk membersihkan token kedaluwarsa. */
+function bersihkanToken() {
+  var all = props_().getProperties(), now = Date.now(), n = 0;
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('tok_') !== 0) return;
+    try { if (JSON.parse(all[k]).exp < now) { props_().deleteProperty(k); n++; } } catch (e) {}
+  });
+  Logger.log('Token dihapus: ' + n);
 }
 
 /* ============================================================

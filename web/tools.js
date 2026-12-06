@@ -609,22 +609,24 @@ function toolExif() {
  * ========================================================= */
 const TOOLS = [
   { g: 'img', n: 'Kompres gambar', d: 'Perkecil ukuran foto tanpa terlihat beda', i: 'shrink', c: '#7c5cff', f: toolImgCompress },
-  { g: 'img', n: 'HD-kan gambar', d: 'Perbesar 2–4× & pertajam foto buram', i: 'sparkle', c: '#f0508c', f: toolImgHD },
+  { g: 'img', n: 'HD-kan gambar', d: 'Perbesar 2–4× & pertajam foto buram', i: 'sparkle', c: '#f0508c', pro: true, f: toolImgHD },
   { g: 'img', n: 'Ubah format & ukuran', d: 'JPG, PNG, WEBP, resize, persegi', i: 'resize', c: '#3d8bff', f: toolImgConvert },
   { g: 'img', n: 'Hapus metadata', d: 'Cek & buang lokasi GPS dari foto', i: 'lock', c: '#2ab37a', f: toolExif },
   { g: 'vid', n: 'Kompres video', d: 'Kecilkan video untuk WA/upload', i: 'shrink', c: '#ff8a3d', f: () => videoTool('compress') },
-  { g: 'vid', n: 'HD-kan video', d: 'Naikkan ke 1080p/2K + pertajam', i: 'sparkle', c: '#e0457b', f: () => videoTool('hd') },
-  { g: 'vid', n: 'Video ke MP3', d: 'Ambil audio dari video', i: 'music', c: '#20b5c4', f: toolToMp3 },
+  { g: 'vid', n: 'HD-kan video', d: 'Naikkan ke 1080p/2K + pertajam', i: 'sparkle', c: '#e0457b', pro: true, f: () => videoTool('hd') },
+  { g: 'vid', n: 'Video ke MP3', d: 'Ambil audio dari video', i: 'music', c: '#20b5c4', pro: true, f: toolToMp3 },
   { g: 'vid', n: 'Thumbnail YouTube', d: 'Unduh gambar sampul resolusi penuh', i: 'yt', c: '#e62117', f: toolYtThumb },
   { g: 'pdf', n: 'Kompres PDF', d: 'Perkecil PDF untuk dikirim', i: 'shrink', c: '#e64545', f: toolPdfCompress },
-  { g: 'pdf', n: 'Gabung PDF', d: 'Satukan beberapa PDF', i: 'merge', c: '#a052ff', f: toolPdfMerge },
+  { g: 'pdf', n: 'Gabung PDF', d: 'Satukan beberapa PDF', i: 'merge', c: '#a052ff', pro: true, f: toolPdfMerge },
   { g: 'pdf', n: 'Gambar ke PDF', d: 'Foto / scan jadi satu PDF', i: 'file', c: '#3d8bff', f: toolImgPdf },
   { g: 'etc', n: 'Buat QR code', d: 'Dari link atau teks apa pun', i: 'qr', c: '#444c5e', f: toolQr }
 ];
 TOOLS.forEach((t) => {
   const b = document.createElement('button');
   b.className = 'tool';
-  b.innerHTML = `<div class="ti" style="background:${t.c}">${I[t.i]}</div><b>${t.n}</b><small>${t.d}</small>`;
-  b.onclick = t.f;
+  b.innerHTML = `<div class="ti" style="background:${t.c};color:${t.c}">${I[t.i]}</div><b>${t.n}</b><small>${t.d}</small>${t.pro ? '<span class="pro-badge"></span>' : ''}`;
+  b.onclick = t.pro ? () => requireLogin(t.n, t.f) : t.f;
   $(`.tools[data-group="${t.g}"]`).appendChild(b);
 });
+
+Auth.render();

@@ -526,7 +526,10 @@ const StalkLocal = {
       code = r.code;
       if (r.code === 200) { try { j = JSON.parse(r.text); break; } catch {} }
     }
-    if (!j || !j.data || !j.data.user) throw new Error(code === 404 ? 'Akun Instagram tidak ditemukan' : `Instagram membatasi permintaan (${code})`);
+    if (!j || !j.data || !j.data.user) {
+      if (code === 404) throw new Error('Akun Instagram tidak ditemukan');
+      return StalkLocal.instagramEmbed(u);
+    }
     const d = j.data.user;
     return {
       platform: 'instagram', username: d.username, name: d.full_name, avatar: d.profile_pic_url_hd || d.profile_pic_url, bio: d.biography,
@@ -538,6 +541,29 @@ const StalkLocal = {
         caption: ((n.edge_media_to_caption && n.edge_media_to_caption.edges[0] && n.edge_media_to_caption.edges[0].node.text) || '').slice(0, 140)
       })),
       proxyImages: !IS_APP
+    };
+  },
+  /* Halaman embed profil publik (tanpa login): nama, verifikasi, pengikut, jumlah post, foto terbaru */
+  async instagramEmbed(u) {
+    const r = await http(`https://www.instagram.com/${encodeURIComponent(u)}/embed/`, { headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'en-US' } });
+    if (r.code === 404) throw new Error('Akun Instagram tidak ditemukan');
+    let f = r.text;
+    for (let k = 0; k < 3; k++) f = f.replace(/\\\\/g, '\\').replace(/\\\//g, '/').replace(/\\"/g, '"');
+    const pick = (re) => (f.match(re) || [])[1] || null;
+    const followers = pick(/"followers_count":(\d+)/) || pick(/"edge_followed_by":\{"count":(\d+)/);
+    if (!followers) throw new Error(`Instagram membatasi permintaan (${r.code})`);
+    const posts = [], seen = new Set();
+    for (const x of f.matchAll(/"shortcode":"([\w-]+)","is_video":(true|false)[\s\S]{0,400}?"display_url":"([^"]+)"/g)) {
+      if (seen.has(x[1]) || posts.length >= 12) continue; seen.add(x[1]);
+      posts.push({ thumb: unesc(x[3]), url: `https://www.instagram.com/p/${x[1]}/`, video: x[2] === 'true', caption: '' });
+    }
+    let name = pick(/"full_name":"([^"]*)"/) || u;
+    try { name = JSON.parse(`"${name}"`); } catch {}
+    return {
+      platform: 'instagram', username: pick(/"username":"([\w.]+)"/) || u, name, avatar: unesc(pick(/"profile_pic_url":"([^"]+)"/) || ''), bio: '',
+      verified: /"is_verified":true/.test(f), private: /"is_private":true/.test(f), link: 'https://instagram.com/' + u,
+      stats: [{ label: 'Postingan', value: pick(/"posts_count":(\d+)/) || '-' }, { label: 'Pengikut', value: followers }],
+      extra: [], posts, proxyImages: !IS_APP
     };
   },
   async tiktok(u) {

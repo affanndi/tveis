@@ -19,7 +19,7 @@
  *   (instance cobalt milikmu sendiri untuk YouTube, SoundCloud, Vimeo, Twitch, dll)
  */
 
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 var CONFIG_URL = 'https://raw.githubusercontent.com/affanndi/tveis/main/config.json';
 var UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var UA_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -162,8 +162,19 @@ function download_(url, mode) {
 }
 
 /* ---------- TikTok / Douyin (tikwm) ---------- */
+// tikwm menolak GET dari server Google, tapi menerima POST form.
+function tikwm_(path, payload) {
+  var r = UrlFetchApp.fetch('https://www.tikwm.com/api/' + path, { method: 'post', payload: payload, muteHttpExceptions: true,
+    headers: { 'User-Agent': UA_DESKTOP, 'Accept': 'application/json' } });
+  try { return JSON.parse(r.getContentText()); }
+  catch (e) {
+    // cadangan: GET (kadang lolos)
+    var g = fetch_('https://www.tikwm.com/api/' + path + '?' + Object.keys(payload).map(function (k) { return k + '=' + encodeURIComponent(payload[k]); }).join('&'));
+    try { return JSON.parse(g.text); } catch (x) { throw new Error('tikwm sedang menolak server (' + r.getResponseCode() + ')'); }
+  }
+}
 function dlTiktok_(url, mode) {
-  var j = json_('https://www.tikwm.com/api/?hd=1&url=' + encodeURIComponent(url));
+  var j = tikwm_('', { url: url, hd: '1' });
   if (j.code !== 0 || !j.data) throw new Error('TikTok: ' + (j.msg || 'gagal'));
   var d = j.data;
   var abs = function (u) { return !u ? '' : (/^https?:/.test(u) ? u : 'https://www.tikwm.com' + u); };
@@ -372,6 +383,7 @@ function stalk_(platform, username) {
 }
 
 function stalkInstagram_(u) {
+  try { return stalkInstagramEmbed_(u); } catch (e) { /* lanjut ke cara lain */ }
   var hosts = ['https://i.instagram.com', 'https://www.instagram.com'];
   var j = null, lastCode = 0;
   for (var i = 0; i < hosts.length && !j; i++) {
@@ -403,6 +415,32 @@ function stalkInstagram_(u) {
   };
 }
 
+/* Halaman embed profil publik: berisi nama, verifikasi, pengikut, jumlah post, foto terbaru. */
+function stalkInstagramEmbed_(u) {
+  var r = fetch_('https://www.instagram.com/' + encodeURIComponent(u) + '/embed/', { headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'en-US' } });
+  if (r.code === 404) throw new Error('Akun Instagram tidak ditemukan');
+  var f = r.text;
+  for (var k = 0; k < 3; k++) f = f.replace(/\\\\/g, '\\').replace(/\\\//g, '/').replace(/\\"/g, '"');
+  var pick = function (re) { var m = f.match(re); return m ? m[1] : null; };
+  var followers = pick(/"followers_count":(\d+)/) || pick(/"edge_followed_by":\{"count":(\d+)/);
+  if (!followers) throw new Error('embed kosong');
+  var posts = [], seen = {}, re = /"shortcode":"([\w-]+)","is_video":(true|false)[\s\S]{0,400}?"display_url":"([^"]+)"/g, x;
+  while ((x = re.exec(f)) && posts.length < 12) {
+    if (seen[x[1]]) continue; seen[x[1]] = 1;
+    posts.push({ thumb: unescape_(x[3]), url: 'https://www.instagram.com/p/' + x[1] + '/', video: x[2] === 'true', caption: '' });
+  }
+  var avatar = unescape_(pick(/"profile_pic_url":"([^"]+)"/) || '');
+  try { if (avatar) avatar = imgProxy_(avatar); } catch (e) {}
+  var name = pick(/"full_name":"([^"]*)"/) || u;
+  try { name = JSON.parse('"' + name + '"'); } catch (e) {}
+  return {
+    platform: 'instagram', username: pick(/"username":"([\w.]+)"/) || u, name: name, avatar: avatar, bio: '',
+    verified: /"is_verified":true/.test(f), private: /"is_private":true/.test(f), link: 'https://instagram.com/' + u,
+    stats: [{ label: 'Postingan', value: pick(/"posts_count":(\d+)/) || pick(/"edge_owner_to_timeline_media":\{"count":(\d+)/) || '-' }, { label: 'Pengikut', value: followers }],
+    extra: [{ label: 'Sumber', value: 'Halaman embed publik Instagram' }], posts: posts, proxyImages: true
+  };
+}
+
 function stalkInstagramHtml_(u, code) {
   var r = fetch_('https://www.instagram.com/' + encodeURIComponent(u) + '/', { headers: { 'User-Agent': 'facebookexternalhit/1.1', 'Accept-Language': 'en-US' } });
   var html = r.text;
@@ -423,12 +461,12 @@ function stalkInstagramHtml_(u, code) {
 }
 
 function stalkTiktok_(u) {
-  var j = json_('https://www.tikwm.com/api/user/info?unique_id=' + encodeURIComponent(u));
+  var j = tikwm_('user/info', { unique_id: u });
   if (j.code !== 0 || !j.data) throw new Error('TikTok: ' + (j.msg || 'akun tidak ditemukan'));
   var us = j.data.user, st = j.data.stats;
   var posts = [];
   try {
-    var p = json_('https://www.tikwm.com/api/user/posts?count=12&cursor=0&unique_id=' + encodeURIComponent(u));
+    var p = tikwm_('user/posts', { unique_id: u, count: '12', cursor: '0' });
     if (p.code === 0 && p.data && p.data.videos) posts = p.data.videos.map(function (v) {
       var c = v.cover || ''; if (c && !/^https?:/.test(c)) c = 'https://www.tikwm.com' + c;
       return { thumb: c, url: 'https://www.tiktok.com/@' + us.uniqueId + '/video/' + v.video_id, video: true, caption: (v.title || '').slice(0, 140), likes: v.digg_count, views: v.play_count };

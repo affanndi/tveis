@@ -1183,7 +1183,7 @@ function toolBase64() {
 /* =========================================================
  * Daftar alat + pencarian
  * ========================================================= */
-const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['etc', 'Teks & lainnya']];
+const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['calc', 'Hitung & keuangan'], ['daily', 'Sehari-hari'], ['device', 'Perangkat & internet'], ['etc', 'Teks & lainnya']];
 /* lv = akses bawaan (free | member | pro); admin bisa mengubahnya di Dashboard → Fitur */
 const TOOLS = [
   { id: 'ocr', g: 'edu', n: 'Foto ke teks (OCR)', d: 'Salin tulisan dari foto buku & catatan', i: 'scan', c: '#5b6cff', lv: 'member', nw: true, k: 'ocr scan tulisan catatan', f: toolOcr },
@@ -1201,6 +1201,35 @@ const TOOLS = [
   { id: 'diskon', g: 'biz', n: 'Diskon, PPN & persen', d: 'Diskon bertingkat & pajak', i: 'hash', c: '#ea580c', nw: true, k: 'diskon ppn pajak persen', f: toolDiscount },
   { id: 'wa', g: 'biz', n: 'Link & QR WhatsApp', d: 'wa.me + pesan otomatis + QR', i: 'link', c: '#16a34a', nw: true, k: 'whatsapp wa link order', f: toolWaLink },
   { id: 'terbilang', g: 'biz', n: 'Angka ke terbilang', d: '1.250.000 → satu juta dua ratus…', i: 'text', c: '#6b7280', nw: true, k: 'terbilang angka', f: toolTerbilang },
+  { id: 'barcode', g: 'biz', n: 'Barcode produk', d: 'Label Code 128 untuk stok & kasir', i: 'hash', c: '#111827', nw: true, k: 'barcode sku label stok', f: toolBarcode },
+  { id: 'removebg', g: 'img', n: 'Hapus latar foto', d: 'AI hapus background, ganti merah/biru/putih', i: 'sparkle', c: '#7c3aed', lv: 'member', nw: true, k: 'remove background bg latar pas foto', f: toolRemoveBg },
+  { id: 'filter', g: 'img', n: 'Edit & filter foto', d: 'Cerah, kontras, warna, vinyet, preset', i: 'palette', c: '#db2777', nw: true, k: 'edit filter foto preset', f: toolPhotoFilter },
+  { id: 'censor', g: 'img', n: 'Sensor / blur foto', d: 'Tutup KTP, plat nomor, wajah, chat', i: 'eyeOff', c: '#475569', nw: true, k: 'blur sensor pixel privasi', f: toolCensor },
+  { id: 'meme', g: 'img', n: 'Teks di foto & meme', d: 'Tambah teks atas/bawah gaya meme', i: 'text', c: '#f59e0b', nw: true, k: 'meme caption teks', f: toolMeme },
+  { id: 'color', g: 'img', n: 'Kode warna', d: 'HEX, RGB, HSL, CMYK + ambil dari foto', i: 'drop', c: '#0ea5e9', nw: true, k: 'warna hex rgb picker', f: toolColorCode },
+  { id: 'ignocrop', g: 'img', n: 'Foto penuh IG (no crop)', d: 'Pas 1:1, 4:5, 9:16 dengan latar blur', i: 'resize', c: '#e1306c', nw: true, k: 'instagram no crop story', f: toolIgNoCrop },
+  { id: 'gridsplit', g: 'img', n: 'Potong grid IG', d: 'Pecah foto jadi 3–12 kotak feed', i: 'collage', c: '#c13584', nw: true, k: 'grid panorama feed instagram', f: toolGridSplit },
+  { id: 'gif', g: 'vid', n: 'Video ke GIF', d: 'Potongan video jadi GIF', i: 'image', c: '#22c55e', nw: true, k: 'gif animasi', f: toolVideoGif },
+  { id: 'frame', g: 'vid', n: 'Ambil foto dari video', d: 'Simpan frame video jadi PNG', i: 'photos', c: '#0284c7', nw: true, k: 'screenshot frame capture', f: toolVideoFrame },
+  { id: 'tts', g: 'vid', n: 'Teks ke suara', d: 'Bacakan teks dengan suara perangkat', i: 'mic', c: '#9333ea', nw: true, k: 'tts suara bacakan', f: toolTts },
+  { id: 'pdfnum', g: 'pdf', n: 'Nomor halaman PDF', d: 'Tambah nomor di setiap halaman', i: 'hash', c: '#b45309', nw: true, k: 'nomor halaman page number', f: toolPdfNumber },
+  { id: 'pdfwm', g: 'pdf', n: 'Watermark PDF', d: 'Teks transparan di semua halaman', i: 'drop', c: '#be123c', nw: true, k: 'watermark rahasia', f: toolPdfWatermark },
+  { id: 'pdfsign', g: 'pdf', n: 'Tanda tangan di PDF', d: 'Tempel TTD / stempel ke PDF', i: 'edit', c: '#1e40af', nw: true, k: 'ttd tanda tangan pdf stempel', f: toolPdfSign },
+  { id: 'calc', g: 'calc', n: 'Kalkulator ilmiah', d: 'sin, cos, log, akar, pangkat, %', i: 'hash', c: '#334155', nw: true, k: 'kalkulator hitung', f: toolCalc },
+  { id: 'loan', g: 'calc', n: 'Cicilan & kredit', d: 'Angsuran bunga flat & efektif', i: 'chart', c: '#0f766e', nw: true, k: 'kredit cicilan pinjaman kpr motor', f: toolLoan },
+  { id: 'zakat', g: 'calc', n: 'Kalkulator zakat', d: 'Zakat mal, penghasilan, fitrah', i: 'gift', c: '#15803d', nw: true, k: 'zakat fitrah mal', f: toolZakat },
+  { id: 'bmi', g: 'calc', n: 'BMI & berat ideal', d: 'Cek indeks massa tubuh', i: 'gauge', c: '#e11d48', nw: true, k: 'bmi berat badan', f: toolBmi },
+  { id: 'kurs', g: 'calc', n: 'Kurs mata uang', d: 'USD, SGD, MYR, SAR, EUR ke Rupiah', i: 'swap', c: '#ca8a04', nw: true, k: 'kurs dollar valas', f: toolCurrency },
+  { id: 'sholat', g: 'daily', n: 'Jadwal sholat', d: 'Waktu sholat kota di Indonesia', i: 'timer', c: '#047857', nw: true, k: 'sholat adzan imsak', f: toolPrayer },
+  { id: 'random', g: 'daily', n: 'Undian & bagi kelompok', d: 'Acak nama, kelompok, dadu, koin', i: 'users', c: '#7c3aed', nw: true, k: 'undian acak kelompok giveaway', f: toolRandom },
+  { id: 'stopwatch', g: 'daily', n: 'Stopwatch & timer', d: 'Hitung waktu & hitung mundur', i: 'timer', c: '#dc2626', nw: true, k: 'stopwatch timer', f: toolStopwatch },
+  { id: 'notes', g: 'daily', n: 'Catatan cepat', d: 'To-do & catatan tersimpan di HP', i: 'edit', c: '#a16207', nw: true, k: 'catatan todo note', f: toolNotes },
+  { id: 'wifiqr', g: 'daily', n: 'QR WiFi', d: 'Tamu scan langsung tersambung', i: 'qr', c: '#2563eb', nw: true, k: 'wifi qr', f: toolWifiQr },
+  { id: 'fancy', g: 'daily', n: 'Teks keren untuk bio', d: '𝐓𝐞𝐛𝐚𝐥, 𝓽𝓪𝓷𝓰𝓪𝓷, ⓛⓘⓝⓖⓚⓐⓡⓐⓝ…', i: 'star', c: '#db2777', nw: true, k: 'font keren bio ig', f: toolFancyText },
+  { id: 'device', g: 'device', n: 'Info perangkat', d: 'Model, RAM, CPU, GPU, layar, baterai, IP', i: 'gear', c: '#4b5563', nw: true, k: 'device info hp spesifikasi', f: toolDeviceInfo },
+  { id: 'speed', g: 'device', n: 'Tes kecepatan internet', d: 'Download, upload & ping', i: 'gauge', c: '#0891b2', nw: true, k: 'speedtest internet wifi', f: toolSpeedTest },
+  { id: 'screen', g: 'device', n: 'Tes layar', d: 'Cek dead pixel & warna layar', i: 'eye', c: '#1f2937', nw: true, k: 'dead pixel layar', f: toolScreenTest },
+  { id: 'dev', g: 'device', n: 'Alat developer', d: 'JSON, URL, Base64, hash, UUID', i: 'code', c: '#111827', nw: true, k: 'json hash developer', f: toolDev },
   { id: 'imgcompress', g: 'img', n: 'Kompres gambar', d: 'Perkecil ukuran foto tanpa terlihat beda', i: 'shrink', c: '#7b4dff', k: 'kecil compress jpg', f: toolImgCompress },
   { id: 'imghd', g: 'img', n: 'HD-kan gambar', d: 'Perbesar 2–4× & pertajam foto buram', i: 'sparkle', c: '#e0457b', lv: 'pro', k: 'upscale jernih tajam', f: toolImgHD },
   { id: 'crop', g: 'img', n: 'Potong & putar gambar', d: 'Crop 1:1, 4:5, 16:9, putar & balik', i: 'crop', c: '#2a9df4', k: 'crop rotate flip', f: toolImgCrop },

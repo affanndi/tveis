@@ -31,7 +31,7 @@
  *   (instance cobalt milikmu sendiri untuk YouTube, SoundCloud, Vimeo, Twitch, dll)
  */
 
-var VERSION = '2.2.0';
+var VERSION = '2.3.0';
 var CONFIG_URL = 'https://raw.githubusercontent.com/affanndi/tveis/main/config.json';
 var UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var UA_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -859,7 +859,11 @@ function detect_(url) {
     ['reddit', /reddit\.com|redd\.it/],
     ['threads', /threads\.net|threads\.com/],
     ['soundcloud', /soundcloud\.com/],
-    ['spotify', /spotify\.com/]
+    ['spotify', /spotify\.com/],
+    ['rednote', /xiaohongshu\.com|xhslink\.com|rednote\.com/],
+    ['bilibili', /bilibili\.com|b23\.tv|bilibili\.tv/],
+    ['vimeo', /vimeo\.com/],
+    ['bluesky', /bsky\.app/]
   ];
   for (var i = 0; i < map.length; i++) if (map[i][1].test(h)) return map[i][0];
   return 'other';
@@ -908,7 +912,12 @@ function download_(url, mode) {
   if (platform === 'pinterest') tries.push(dlPinterest_);
   if (platform === 'reddit') tries.push(dlReddit_);
   if (platform === 'threads') tries.push(dlThreads_);
+  if (platform === 'rednote') tries.push(dlRednote_);
+  if (platform === 'bilibili') tries.push(dlBilibili_);
+  if (platform === 'vimeo') tries.push(dlVimeo_);
+  if (platform === 'bluesky') tries.push(dlBluesky_);
   tries.push(dlCobalt_);
+  tries.push(dlGeneric_);
 
   for (var i = 0; i < tries.length; i++) {
     try {
@@ -1098,10 +1107,114 @@ function dlThreads_(url) {
   return { platform: 'threads', title: '', author: '', thumb: '', items: items };
 }
 
+/* ---------- RedNote / Xiaohongshu ---------- */
+function dlRednote_(url) {
+  var r = fetch_(url, { headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' } });
+  var html = r.text, m = html.match(/window\.__INITIAL_STATE__\s*=\s*([\s\S]*?)<\/script>/);
+  var items = [], title = '', author = '', thumb = '';
+  if (m) {
+    try {
+      var st = JSON.parse(m[1].replace(/\bundefined\b/g, 'null'));
+      var map = (st.note && st.note.noteDetailMap) || {}, key = Object.keys(map)[0], n = key && map[key].note;
+      if (n) {
+        title = n.title || n.desc || ''; author = (n.user && n.user.nickname) || '';
+        var base = safeName_('rednote_' + (n.noteId || Date.now()));
+        if (n.type === 'video' && n.video) {
+          var vurl = '';
+          try { var s = n.video.media.stream; var arr = (s.h264 || []).concat(s.h265 || [], s.av1 || []); if (arr[0]) vurl = arr[0].masterUrl || (arr[0].backupUrls || [])[0]; } catch (e) {}
+          if (!vurl && n.video.consumer && n.video.consumer.originVideoKey) vurl = 'https://sns-video-bd.xhscdn.com/' + n.video.consumer.originVideoKey;
+          if (vurl) items.push({ type: 'video', label: 'Video tanpa watermark', url: vurl, filename: base + '.mp4' });
+        }
+        (n.imageList || []).forEach(function (im, i) {
+          var u = im.urlDefault || im.url;
+          if (!u) return;
+          if (!thumb) thumb = u;
+          if (n.type !== 'video') items.push({ type: 'image', label: 'Foto ' + (i + 1), url: u.replace(/^http:/, 'https:'), filename: base + '_' + (i + 1) + '.jpg' });
+        });
+      }
+    } catch (e) { /* lanjut ke cara cadangan */ }
+  }
+  if (!items.length) {
+    var mv = html.match(/"masterUrl":"([^"]+)"/);
+    if (mv) items.push({ type: 'video', label: 'Video tanpa watermark', url: unescape_(mv[1]).replace(/\\u002F/g, '/'), filename: 'rednote_' + Date.now() + '.mp4' });
+    var re = /"urlDefault":"([^"]+)"/g, x, seen = {};
+    while (!mv && (x = re.exec(html))) { var iu = unescape_(x[1]).replace(/\\u002F/g, '/'); if (!seen[iu]) { seen[iu] = 1; items.push({ type: 'image', label: 'Foto ' + (items.length + 1), url: iu, filename: 'rednote_' + Date.now() + '_' + items.length + '.jpg' }); } }
+  }
+  if (!items.length) throw new Error('RedNote: media tidak ditemukan (pastikan catatan publik, salin link dari tombol Bagikan)');
+  title = title || ((html.match(/<title>([^<]*)<\/title>/) || [])[1] || '');
+  return { platform: 'rednote', title: title, author: author, thumb: thumb, items: items };
+}
+
+/* ---------- Bilibili ---------- */
+function dlBilibili_(url) {
+  if (/b23\.tv/.test(url)) { var rr = fetch_(url, { follow: false }); url = rr.headers.Location || rr.headers.location || url; }
+  var bv = (url.match(/(BV[0-9A-Za-z]{10})/) || [])[1], av = (url.match(/av(\d+)/i) || [])[1];
+  if (!bv && !av) throw new Error('Bilibili: link video tidak valid');
+  var hdr = { 'User-Agent': UA_DESKTOP, 'Referer': 'https://www.bilibili.com/' };
+  var v = json_('https://api.bilibili.com/x/web-interface/view?' + (bv ? 'bvid=' + bv : 'aid=' + av), { headers: hdr });
+  if (v.code !== 0) throw new Error('Bilibili: ' + (v.message || 'gagal'));
+  var d = v.data;
+  var p = json_('https://api.bilibili.com/x/player/playurl?bvid=' + d.bvid + '&cid=' + d.cid + '&qn=64&platform=html5&high_quality=1', { headers: hdr });
+  var items = [];
+  if (p.code === 0 && p.data && p.data.durl) p.data.durl.forEach(function (x, i) { items.push({ type: 'video', label: 'Video ' + (p.data.quality >= 64 ? '720p' : '480p'), url: x.url, filename: safeName_(d.title) + (i ? '_' + i : '') + '.mp4', size: x.size, headers: { 'Referer': 'https://www.bilibili.com/' } }); });
+  if (!items.length) throw new Error('Bilibili: video tidak bisa diambil');
+  return { platform: 'bilibili', title: d.title, author: d.owner && d.owner.name, thumb: d.pic, items: items, stats: { views: d.stat && d.stat.view, likes: d.stat && d.stat.like } };
+}
+
+/* ---------- Vimeo ---------- */
+function dlVimeo_(url) {
+  var id = (url.match(/vimeo\.com\/(?:.*\/)?(\d{6,})/) || [])[1];
+  if (!id) throw new Error('Vimeo: link tidak valid');
+  var j = json_('https://player.vimeo.com/video/' + id + '/config', { headers: { 'User-Agent': UA_DESKTOP, 'Referer': 'https://vimeo.com/' } });
+  var prog = (j.request && j.request.files && j.request.files.progressive) || [];
+  prog.sort(function (a, b) { return (b.height || 0) - (a.height || 0); });
+  var items = prog.map(function (f) { return { type: 'video', label: 'Video ' + (f.quality || f.height + 'p'), url: f.url, filename: 'vimeo_' + id + '_' + (f.height || '') + 'p.mp4' }; });
+  if (!items.length) throw new Error('Vimeo: video ini hanya streaming (tidak ada file unduhan)');
+  return { platform: 'vimeo', title: j.video && j.video.title, author: j.video && j.video.owner && j.video.owner.name, thumb: j.video && j.video.thumbs && (j.video.thumbs['640'] || j.video.thumbs.base), items: items };
+}
+
+/* ---------- Bluesky ---------- */
+function dlBluesky_(url) {
+  var m = url.match(/bsky\.app\/profile\/([^\/]+)\/post\/([\w]+)/);
+  if (!m) throw new Error('Bluesky: link post tidak valid');
+  var j = json_('https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?depth=0&uri=' + encodeURIComponent('at://' + m[1] + '/app.bsky.feed.post/' + m[2]));
+  var post = j.thread && j.thread.post; if (!post) throw new Error('Bluesky: post tidak ditemukan');
+  var items = [], e = post.embed || {}, rec = (post.record && post.record.embed) || {};
+  if (e.media) e = e.media; if (rec.media) rec = rec.media;
+  (e.images || []).forEach(function (im, i) { items.push({ type: 'image', label: 'Foto ' + (i + 1), url: im.fullsize, filename: 'bsky_' + (i + 1) + '.jpg' }); });
+  if (rec.video && rec.video.ref) items.push({ type: 'video', label: 'Video', url: 'https://bsky.social/xrpc/com.atproto.sync.getBlob?did=' + encodeURIComponent(post.author.did) + '&cid=' + rec.video.ref.$link, filename: 'bsky_' + Date.now() + '.mp4' });
+  if (!items.length) throw new Error('Bluesky: post ini tidak berisi media');
+  return { platform: 'bluesky', title: (post.record && post.record.text) || '', author: (post.author.displayName || '') + ' (@' + post.author.handle + ')', thumb: e.thumbnail || (e.images && e.images[0] && e.images[0].thumb) || '', items: items, stats: { likes: post.likeCount } };
+}
+
+/* ---------- Link umum: file langsung atau meta og:video / og:image ---------- */
+function dlGeneric_(url) {
+  var clean = url.split('?')[0], fname = decodeURIComponent(clean.split('/').pop() || 'file');
+  if (/\.(mp4|webm|mov|m4a|mp3|wav|ogg|jpe?g|png|gif|webp)$/i.test(clean)) {
+    var ext = clean.split('.').pop().toLowerCase(), t = /mp3|m4a|wav|ogg/.test(ext) ? 'audio' : /jpe?g|png|gif|webp/.test(ext) ? 'image' : 'video';
+    return { platform: 'other', title: fname, items: [{ type: t, label: 'File', url: url, filename: fname }] };
+  }
+  var r = fetch_(url, { headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'en-US,id;q=0.8' } });
+  var html = r.text, items = [], seen = {};
+  var meta = function (p) {
+    var re = new RegExp('<meta[^>]+(?:property|name)=["\']' + p + '["\'][^>]+content=["\']([^"\']+)["\']', 'i');
+    var re2 = new RegExp('<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']' + p + '["\']', 'i');
+    var x = html.match(re) || html.match(re2); return x ? unescape_(x[1]) : '';
+  };
+  ['og:video:secure_url', 'og:video:url', 'og:video', 'twitter:player:stream'].forEach(function (k) {
+    var u = meta(k);
+    if (u && /^https?:/.test(u) && !seen[u] && !/\.(html?|php)(\?|$)/.test(u)) { seen[u] = 1; items.push({ type: 'video', label: 'Video', url: u, filename: 'video_' + Date.now() + '.mp4' }); }
+  });
+  var img = meta('og:image:secure_url') || meta('og:image') || meta('twitter:image');
+  if (img && /^https?:/.test(img)) items.push({ type: 'image', label: 'Gambar', url: img, filename: 'gambar_' + Date.now() + '.jpg' });
+  if (!items.length) throw new Error('Tidak ada video/gambar yang bisa diambil dari halaman ini');
+  return { platform: 'other', title: meta('og:title') || ((html.match(/<title>([^<]*)<\/title>/) || [])[1] || ''), author: meta('og:site_name'), thumb: img, items: items };
+}
+
 /* ---------- cobalt (instance milik sendiri, opsional) ---------- */
 function dlCobalt_(url, mode) {
   var inst = cobaltInstances_();
-  if (!inst.length) throw new Error('Belum ada instance cobalt');
+  if (!inst.length) return null;
   var errs = [];
   for (var i = 0; i < inst.length; i++) {
     try {
@@ -1314,7 +1427,7 @@ function stalkReddit_(u) {
 function imgProxy_(url) {
   if (!url || !/^https?:\/\//.test(url)) throw new Error('URL gambar tidak valid');
   var host = url.split('/')[2] || '';
-  if (!/(cdninstagram\.com|fbcdn\.net|tiktokcdn|tikwm\.com|pinimg\.com|twimg\.com|ytimg\.com|ggpht\.com|redd\.it|redditmedia\.com|githubusercontent\.com)$/.test(host.replace(/:\d+$/, '')))
+  if (!/(cdninstagram\.com|fbcdn\.net|tiktokcdn|tikwm\.com|pinimg\.com|twimg\.com|ytimg\.com|ggpht\.com|redd\.it|redditmedia\.com|githubusercontent\.com|xhscdn\.com|hdslb\.com|vimeocdn\.com|bsky\.app)$/.test(host.replace(/:\d+$/, '')))
     throw new Error('Host gambar tidak diizinkan');
   var cache = CacheService.getScriptCache();
   var key = 'img_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, url));

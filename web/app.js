@@ -255,7 +255,8 @@ function detectPlatform(url) {
   const h = String(url).toLowerCase();
   const m = [['tiktok', /tiktok\.com|douyin\.com/], ['instagram', /instagram\.com|instagr\.am/], ['facebook', /facebook\.com|fb\.watch|fb\.com/],
     ['twitter', /twitter\.com|x\.com\//], ['youtube', /youtube\.com|youtu\.be/], ['pinterest', /pinterest\.|pin\.it/], ['reddit', /reddit\.com|redd\.it/],
-    ['threads', /threads\.net|threads\.com/], ['soundcloud', /soundcloud\.com/]];
+    ['threads', /threads\.net|threads\.com/], ['soundcloud', /soundcloud\.com/], ['rednote', /xiaohongshu\.com|xhslink\.com|rednote\.com/],
+    ['bilibili', /bilibili\.com|b23\.tv|bilibili\.tv/], ['vimeo', /vimeo\.com/], ['bluesky', /bsky\.app/]];
   for (const [k, re] of m) if (re.test(h)) return k;
   return 'other';
 }
@@ -371,6 +372,44 @@ const Engine = {
     return { platform: 'threads', title: '', items };
   },
 
+  async rednote(url) {
+    const r = await http(url, { headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' } });
+    const html = r.text, m = html.match(/window\.__INITIAL_STATE__\s*=\s*([\s\S]*?)<\/script>/);
+    const items = []; let title = '', author = '', thumb = '';
+    if (m) {
+      try {
+        const st = JSON.parse(m[1].replace(/\bundefined\b/g, 'null'));
+        const map = (st.note && st.note.noteDetailMap) || {}, k = Object.keys(map)[0], n = k && map[k].note;
+        if (n) {
+          title = n.title || n.desc || ''; author = (n.user && n.user.nickname) || '';
+          const base = safeName('rednote_' + (n.noteId || Date.now()));
+          if (n.type === 'video' && n.video) {
+            let v = '';
+            try { const s = n.video.media.stream; const arr = [...(s.h264 || []), ...(s.h265 || []), ...(s.av1 || [])]; if (arr[0]) v = arr[0].masterUrl || (arr[0].backupUrls || [])[0]; } catch {}
+            if (!v && n.video.consumer && n.video.consumer.originVideoKey) v = 'https://sns-video-bd.xhscdn.com/' + n.video.consumer.originVideoKey;
+            if (v) items.push({ type: 'video', label: 'Video tanpa watermark', url: v, filename: base + '.mp4' });
+          }
+          (n.imageList || []).forEach((im, i) => { const u = im.urlDefault || im.url; if (!u) return; if (!thumb) thumb = u; if (n.type !== 'video') items.push({ type: 'image', label: 'Foto ' + (i + 1), url: u.replace(/^http:/, 'https:'), filename: `${base}_${i + 1}.jpg` }); });
+        }
+      } catch {}
+    }
+    if (!items.length) throw new Error('RedNote: media tidak ditemukan (salin link dari tombol Bagikan)');
+    return { platform: 'rednote', title, author, thumb, items };
+  },
+
+  async bluesky(url) {
+    const m = url.match(/bsky\.app\/profile\/([^/]+)\/post\/(\w+)/);
+    if (!m) throw new Error('Bluesky: link post tidak valid');
+    const j = await httpJson('https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?depth=0&uri=' + encodeURIComponent(`at://${m[1]}/app.bsky.feed.post/${m[2]}`));
+    const post = j.thread && j.thread.post; if (!post) throw new Error('Bluesky: post tidak ditemukan');
+    let e = post.embed || {}, rec = (post.record && post.record.embed) || {};
+    if (e.media) e = e.media; if (rec.media) rec = rec.media;
+    const items = (e.images || []).map((im, i) => ({ type: 'image', label: 'Foto ' + (i + 1), url: im.fullsize, filename: `bsky_${i + 1}.jpg` }));
+    if (rec.video && rec.video.ref) items.push({ type: 'video', label: 'Video', url: `https://bsky.social/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(post.author.did)}&cid=${rec.video.ref.$link}`, filename: `bsky_${Date.now()}.mp4` });
+    if (!items.length) throw new Error('Bluesky: post ini tidak berisi media');
+    return { platform: 'bluesky', title: (post.record && post.record.text) || '', author: `${post.author.displayName || ''} (@${post.author.handle})`, thumb: e.thumbnail || (e.images && e.images[0] && e.images[0].thumb) || '', items, stats: { likes: post.likeCount } };
+  },
+
   /* YouTube langsung dari HP (APK) memakai klien InnerTube dari config.json */
   async youtube(url, mode) {
     const id = ytId(url);
@@ -426,7 +465,7 @@ async function extract(url, mode) {
   if (IS_APP && local) { try { return await local(url, mode); } catch (e) { errors.push(e.message); } }
   if (backendUrl()) { try { return await api('download', { url, mode }); } catch (e) { errors.push(e.message); } }
   // Web tanpa server: hanya layanan yang mengizinkan CORS
-  if (!IS_APP && ['tiktok', 'twitter'].includes(platform)) { try { return await local(url, mode); } catch (e) { errors.push(e.message); } }
+  if (!IS_APP && ['tiktok', 'twitter', 'bluesky'].includes(platform)) { try { return await local(url, mode); } catch (e) { errors.push(e.message); } }
   if (!errors.length) {
     if (platform === 'youtube') throw new Error('YouTube hanya bisa diunduh dari aplikasi Android Tveis (atau isi instance cobalt di server).');
     throw new Error('Server Tveis sedang tidak tersedia. Coba lagi sebentar.');
@@ -438,7 +477,7 @@ async function extract(url, mode) {
  * Halaman UNDUH
  * ========================================================= */
 const getMode = segment($('#dlMode'));
-const DL_PLATS = ['tiktok', 'instagram', 'youtube', 'twitter', 'facebook', 'pinterest', 'threads', 'reddit', 'soundcloud'];
+const DL_PLATS = ['tiktok', 'instagram', 'youtube', 'twitter', 'facebook', 'rednote', 'pinterest', 'threads', 'reddit', 'bilibili', 'vimeo', 'bluesky', 'soundcloud'];
 $('#dlChips').innerHTML = DL_PLATS.map((k) => `<span class="chip" data-p="${k}">${platIcon(k)}${PLATFORMS[k].name}${k === 'soundcloud' ? '*' : ''}</span>`).join('');
 $('#pasteBtn').addEventListener('click', async () => { const t = await readClipboard(); if (t) { $('#dlUrl').value = t.trim(); $('#dlUrl').dispatchEvent(new Event('input')); } });
 $('#dlUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#dlGo').click(); });
@@ -476,7 +515,7 @@ function renderMedia(r) {
   const stats = [st.views != null && [I.eye, fmtNum(st.views)], st.likes != null && [I.star, fmtNum(st.likes)], st.comments != null && [I.text, fmtNum(st.comments)]].filter(Boolean);
   const n = normalizeItems(r);
   r._n = n;
-  const wmFree = ['tiktok', 'instagram', 'twitter', 'facebook', 'threads', 'pinterest', 'reddit'].includes(r.platform);
+  const wmFree = ['tiktok', 'instagram', 'twitter', 'facebook', 'threads', 'pinterest', 'reddit', 'rednote', 'bluesky', 'bilibili', 'vimeo'].includes(r.platform);
   const poster = r.thumb || (n.images[0] && n.images[0].url) || '';
   let media = '';
   if (n.main) media = `<div class="mx-media" id="mxPlay" ${poster ? `style="background-image:url('${esc(poster)}')"` : ''}><button class="mx-play" aria-label="Putar">${I.play}</button>${qualityOf(n.main) ? `<span class="mx-q">${esc(qualityOf(n.main))}</span>` : ''}</div>`;

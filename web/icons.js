@@ -85,6 +85,10 @@ const PLATFORMS = {
   reddit: { name: 'Reddit', mono: 'R', color: '#ff4500' },
   github: { name: 'GitHub', mono: 'GH', color: '#24292f' },
   soundcloud: { name: 'SoundCloud', mono: 'SC', color: '#ff5500' },
+  rednote: { name: 'RedNote', mono: 'RN', color: '#ff2442' },
+  bilibili: { name: 'Bilibili', mono: 'B', color: '#00a1d6' },
+  vimeo: { name: 'Vimeo', mono: 'V', color: '#1ab7ea' },
+  bluesky: { name: 'Bluesky', mono: 'BS', color: '#1185fe' },
   other: { name: 'Lainnya', mono: '+', color: '#555' }
 };
 const platIcon = (k) => { const p = PLATFORMS[k] || PLATFORMS.other; return I.mono(p.mono, p.color); };

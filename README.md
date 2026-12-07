@@ -4,15 +4,18 @@ Semua tools dalam satu aplikasi — versi **Android (APK)** dan **Web**.
 
 | Bagian | Isi |
 |---|---|
-| **Unduh** | Video, foto, dan audio tanpa watermark dari TikTok, Douyin, Instagram (post/reel), YouTube*, X/Twitter, Facebook, Pinterest, Threads, Reddit. Bisa "Bagikan" link langsung dari aplikasi sosmed ke Tveis. |
+| **Download** | Video, foto, dan audio tanpa watermark dari TikTok, Douyin, Instagram (post/reel), YouTube*, X/Twitter, Facebook, RedNote (Xiaohongshu), Pinterest, Threads, Reddit, Bilibili, Vimeo, Bluesky, dan link video/gambar umum. Bisa "Bagikan" link langsung dari aplikasi sosmed ke Tveis. |
 | **Profil** | Lihat profil publik Instagram, TikTok, X, YouTube, GitHub, Reddit cukup dengan username (tanpa login): foto profil HD, bio, pengikut, postingan terbaru. |
-| **Gambar** | Kompres, HD-kan (perbesar 2–4× + pertajam), potong & putar, ubah format/ukuran, watermark, kolase, palet warna, hapus metadata GPS. |
-| **Video & audio** | Kompres video, HD-kan video (720p/1080p/2K + pertajam), potong video, video → MP3, potong audio / nada dering, thumbnail YouTube. |
-| **PDF** | Kompres PDF (3 tingkat), gabung, pisah, atur halaman (putar/hapus), PDF → gambar, gambar → PDF. |
+| **Gambar** | Hapus latar (AI), edit & filter, sensor/blur, meme, kompres, HD-kan, potong & putar, ubah format, watermark, kolase, foto penuh IG, potong grid IG, palet & kode warna, hapus metadata GPS. |
+| **Video & audio** | Kompres, HD-kan, potong video, video → GIF, ambil foto dari video, video → MP3, potong audio, teks ke suara, thumbnail YouTube. |
+| **PDF** | Kompres, gabung, pisah, atur halaman, nomor halaman, watermark, tanda tangan, PDF → gambar, gambar → PDF. |
 | **Teks & lainnya** | Buat & pindai QR code, pembuat password, alat teks (hitung kata, ubah huruf), gambar ⇄ Base64. |
 | **Akun** | Daftar dengan email + kode verifikasi, masuk pakai username/email, lupa password lewat kode email, dashboard paket (Gratis/Pro), tukar kode hadiah. |
 | **Pelajar & mahasiswa** | Foto ke teks (OCR), scan dokumen ke PDF, kalkulator IPK, daftar pustaka (APA/IEEE/Harvard/MLA), timer belajar, konversi satuan, tanda tangan digital, pas foto siap cetak, hitung tanggal & umur. |
-| **UMKM & usaha** | Nota/invoice PDF, kwitansi + terbilang, HPP & harga jual, diskon/PPN/persen, link & QR WhatsApp, angka ke terbilang. |
+| **UMKM & usaha** | Nota/invoice PDF, kwitansi + terbilang, HPP & harga jual, diskon/PPN/persen, link & QR WhatsApp, angka ke terbilang, barcode produk. |
+| **Hitung & keuangan** | Kalkulator ilmiah, cicilan & kredit, zakat, BMI, kurs mata uang. |
+| **Sehari-hari** | Jadwal sholat, undian & bagi kelompok, stopwatch & timer, catatan, QR WiFi, teks keren untuk bio. |
+| **Perangkat & internet** | Info perangkat (model, RAM, CPU, GPU, baterai, IP), tes kecepatan internet, tes layar, alat developer. |
 | **Beli Pro (QRIS)** | Pilih paket → bayar QRIS bernominal unik (ShopeePay, GoPay, OVO, DANA, m-banking) → ketuk "Saya sudah bayar" → Pro aktif begitu admin konfirmasi. Ada flash sale dengan hitung mundur. |
 | **Admin** | Atur akses tiap fitur (Gratis/Member/Pro), konfirmasi pembayaran & pendapatan, atur harga paket + flash sale + QRIS, statistik pengguna, hadiahkan Pro (7 hari–selamanya), kode hadiah, promo Pro untuk semua, pengumuman, nonaktifkan/reset/hapus akun, log aktivitas. |
 
@@ -39,7 +42,7 @@ Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke ma
 
 ### Pembayaran QRIS
 
-QRIS statis tidak mengirim notifikasi ke server, jadi Tveis memakai **nominal unik**: tiap pesanan = harga paket + kode 1–499 (mis. Rp15.000 → Rp15.137), dan aplikasi membuat **QRIS dinamis** dengan nominal itu sudah terisi. Pembeli bayar → ketuk "Saya sudah bayar" → kamu dapat email + tanda merah di menu Admin → cocokkan nominal di mutasi ShopeePay → **Admin → Pembayaran → Konfirmasi lunas** → Pro langsung aktif dan layar pembeli terbuka otomatis. Pesanan tanpa klaim bayar kedaluwarsa setelah 24 jam. Harga, flash sale, dan QRIS diatur di **Admin → Harga & flash sale**.
+QRIS statis tidak mengirim notifikasi ke server, jadi Tveis memakai **nominal unik**: tiap pesanan = harga paket + kode 1–499 (mis. Rp15.000 → Rp15.137), dan aplikasi menampilkan QRIS dengan nominal itu sudah terisi (tetap bertipe statis, karena ShopeePay menolak QR dinamis buatan sendiri dengan pesan "pesanan kedaluwarsa"). Ada juga pilihan **QR tanpa nominal** sebagai cadangan. Pembeli bayar → ketuk "Saya sudah bayar" → kamu dapat email + tanda merah di menu Admin → cocokkan nominal di mutasi ShopeePay → **Admin → Pembayaran → Konfirmasi lunas** → Pro langsung aktif dan layar pembeli terbuka otomatis. Pesanan tanpa klaim bayar kedaluwarsa setelah 24 jam. Harga, flash sale, dan QRIS diatur di **Admin → Harga & flash sale**.
 
 ### Paket akun
 

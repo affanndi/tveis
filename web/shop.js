@@ -16,7 +16,10 @@ function crc16(s) {
   }
   return c.toString(16).toUpperCase().padStart(4, '0');
 }
-function qrisWithAmount(payload, amount) {
+/* dynamic=false: tetap QR statis (01=11) tapi nominal diisi (tag 54).
+ * ShopeePay menolak QR dinamis (01=12) buatan sendiri dengan pesan "pesanan kedaluwarsa",
+ * karena ia mencari transaksi QR dinamis itu di servernya. */
+function qrisWithAmount(payload, amount, dynamic = false) {
   const items = [];
   for (let i = 0; i + 4 <= payload.length;) {
     const tag = payload.substr(i, 2), len = parseInt(payload.substr(i + 2, 2), 10);
@@ -28,7 +31,8 @@ function qrisWithAmount(payload, amount) {
   for (const [t, v] of items) {
     if (t === '63' || t === '54') continue;
     if (!added && +t > 54) { const a = String(Math.round(amount)); out.push('54' + String(a.length).padStart(2, '0') + a); added = true; }
-    out.push(t + String(v.length).padStart(2, '0') + (t === '01' ? '12' : v));
+    const val = t === '01' ? (dynamic ? '12' : '11') : v;
+    out.push(t + String(val.length).padStart(2, '0') + val);
   }
   const body = out.join('') + '6304';
   return body + crc16(body);
@@ -144,7 +148,7 @@ const Shop = {
   },
 
   async checkout(o) {
-    const payload = qrisWithAmount(o.qris, o.amount);
+    const payloads = { amt: qrisWithAmount(o.qris, o.amount), plain: o.qris };
     const sameSheet = $('#sheet').classList.contains('on');
     const html = `<div class="sheet-head"><div class="ti" style="--c:linear-gradient(135deg,#ffd66b,#ff9f45);color:#3b2200">${I.scan}</div><h2>Bayar dengan QRIS</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
       <div class="pay">
@@ -152,12 +156,14 @@ const Shop = {
         <div class="pay-amt"><small>Total bayar (tepat sampai 3 digit terakhir)</small>
           <div class="amt"><b>${rupiah(o.amount)}</b><button class="btn sm" id="cpAmt">${I.copy}Salin</button></div>
           <em>${rupiah(o.base)} + kode unik <b>${o.unique}</b>${o.flash && o.normal > o.base ? ` · hemat ${rupiah(o.normal - o.base)}` : ''}</em></div>
+        <div class="seg" id="qrMode" style="margin-top:14px"><button data-v="amt" class="on">QR bernominal</button><button data-v="plain">QR tanpa nominal</button></div>
         <div class="qris-box" id="qrBox"><div class="skeleton" style="height:240px;width:240px;margin:0"></div></div>
+        <div class="note" id="qrHint" style="text-align:center"></div>
         <div class="pay-exp" id="payExp">${o.claimed ? '' : `Bayar sebelum <b class="mono" data-until="${o.expires}">${this.countdown(o.expires)}</b>`}</div>
         <div id="payState"></div>
         <ol class="steps">
           <li>Buka ShopeePay, GoPay, OVO, DANA, atau m-banking → <b>Scan QRIS</b>.</li>
-          <li>Scan kode di atas (atau simpan gambarnya lalu pilih dari galeri). Nominal <b>${rupiah(o.amount)}</b> akan terisi otomatis.</li>
+          <li>Scan kode di atas (atau simpan gambarnya lalu pilih dari galeri). Pastikan nominal yang dibayar <b>${rupiah(o.amount)}</b> persis.</li>
           <li>Setelah berhasil, ketuk <b>Saya sudah bayar</b>. Pro aktif begitu admin mengonfirmasi.</li>
         </ol>
         <div class="row"><button class="btn" id="svQr">${I.download} Simpan QR</button><button class="btn danger" id="cnl" style="flex:none;min-width:0">Batalkan</button></div>
@@ -166,26 +172,34 @@ const Shop = {
     else openSheet(html, () => this.stopPoll());
     this.startTicks();
     $('#cpAmt').onclick = () => copyText(String(o.amount));
-    // gambar QR
+    // gambar QR (bisa ganti mode bila aplikasi pembayaran menolak)
     let qrBlob = null;
-    try {
-      await loadLib('qrcode');
-      const box = document.createElement('div');
-      new QRCode(box, { text: payload, width: 640, height: 640, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
-      await sleep(60);
-      const c = box.querySelector('canvas');
-      const out = document.createElement('canvas'), pad = 48, W = 640 + pad * 2;
-      out.width = W; out.height = W + 120;
-      const x = out.getContext('2d');
-      x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height);
-      x.drawImage(c, pad, pad);
-      x.fillStyle = '#111'; x.textAlign = 'center'; x.font = '800 44px system-ui, sans-serif';
-      x.fillText(rupiah(o.amount), W / 2, W + 40);
-      x.font = '500 24px system-ui, sans-serif'; x.fillStyle = '#555';
-      x.fillText(`QRIS · ${o.plan} · ${o.id}`, W / 2, W + 84);
-      qrBlob = await canvasToBlob(out, 'image/png');
-      const qb = $('#qrBox'); if (qb) qb.innerHTML = `<img src="${URL.createObjectURL(qrBlob)}" alt="QRIS ${esc(rupiah(o.amount))}">`;
-    } catch (e) { const qb = $('#qrBox'); if (qb) qb.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    const hint = { amt: 'Nominal sudah terisi otomatis di sebagian besar aplikasi. Kalau muncul pesan "kedaluwarsa"/"tidak valid", pakai <b>QR tanpa nominal</b>.', plain: `Setelah scan, ketik nominal <b>${rupiah(o.amount)}</b> persis (termasuk ${o.unique} di belakang).` };
+    const drawQr = async (mode) => {
+      const qb = $('#qrBox'); if (!qb) return;
+      qb.innerHTML = '<div class="skeleton" style="height:240px;width:240px;margin:0"></div>';
+      $('#qrHint').innerHTML = hint[mode];
+      try {
+        await loadLib('qrcode');
+        const box = document.createElement('div');
+        new QRCode(box, { text: payloads[mode], width: 640, height: 640, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+        await sleep(60);
+        const c = box.querySelector('canvas');
+        const out = document.createElement('canvas'), pad = 48, W = 640 + pad * 2;
+        out.width = W; out.height = W + 120;
+        const x = out.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height);
+        x.drawImage(c, pad, pad);
+        x.fillStyle = '#111'; x.textAlign = 'center'; x.font = '800 44px system-ui, sans-serif';
+        x.fillText((mode === 'plain' ? 'Bayar ' : '') + rupiah(o.amount), W / 2, W + 40);
+        x.font = '500 24px system-ui, sans-serif'; x.fillStyle = '#555';
+        x.fillText(`QRIS · ${o.plan} · ${o.id}`, W / 2, W + 84);
+        qrBlob = await canvasToBlob(out, 'image/png');
+        if ($('#qrBox')) $('#qrBox').innerHTML = `<img src="${URL.createObjectURL(qrBlob)}" alt="QRIS ${esc(rupiah(o.amount))}">`;
+      } catch (e) { if ($('#qrBox')) $('#qrBox').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    };
+    segment($('#qrMode'), (m) => drawQr(m));
+    drawQr('amt');
     $('#svQr').onclick = () => (qrBlob ? saveBlob(qrBlob, `QRIS_${o.id}.png`).catch((e) => toast(e.message)) : toast('QR belum siap'));
     $('#cnl').onclick = async () => {
       if (!confirm('Batalkan pesanan ini?')) return;

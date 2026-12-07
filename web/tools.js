@@ -1183,9 +1183,23 @@ function toolBase64() {
 /* =========================================================
  * Daftar alat + pencarian
  * ========================================================= */
-const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['work', 'Kerja & dokumen'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['safe', 'Keamanan & privasi'], ['calc', 'Hitung & keuangan'], ['daily', 'Sehari-hari'], ['device', 'Perangkat & internet'], ['etc', 'Teks & lainnya']];
+const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['work', 'Kerja & dokumen'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['safe', 'Keamanan & privasi'], ['calc', 'Hitung & keuangan'], ['daily', 'Sehari-hari'], ['music', 'Musik & sensor'], ['device', 'Perangkat & internet'], ['etc', 'Teks & lainnya']];
 /* lv = akses bawaan (free | member | pro); admin bisa mengubahnya di Dashboard → Fitur */
 const TOOLS = [
+  { id: 'tuner', g: 'music', n: 'Tuner gitar & nada', d: 'Stem gitar, ukulele & bass pakai mic', i: 'music', c: '#d97706', nw: true, hot: true, k: 'tuner stem gitar ukulele bass nada chord', f: toolTuner },
+  { id: 'dbmeter', g: 'music', n: 'Pengukur kebisingan', d: 'Ukur desibel suara sekitar', i: 'gauge', c: '#dc2626', nw: true, k: 'desibel db bising suara', f: toolDb },
+  { id: 'metronome', g: 'music', n: 'Metronom', d: 'Ketukan tempo + tap tempo', i: 'timer', c: '#0f766e', nw: true, k: 'metronom tempo bpm musik', f: toolMetronome },
+  { id: 'hearing', g: 'music', n: 'Tes pendengaran', d: 'Cek usia telingamu', i: 'wave', c: '#0284c7', nw: true, hot: true, k: 'pendengaran telinga frekuensi', f: toolHearing },
+  { id: 'camcolor', g: 'img', n: 'Kamera deteksi warna', d: 'Arahkan kamera, tahu nama & kode warna', i: 'drop', c: '#db2777', nw: true, hot: true, k: 'warna kamera hex cat kain', f: toolCamColor },
+  { id: 'pwstrength', g: 'safe', n: 'Cek kekuatan password', d: 'Berapa lama passwordmu bisa dibobol?', i: 'key', c: '#16a34a', nw: true, hot: true, k: 'password kuat lemah bobol', f: toolPwStrength },
+  { id: 'torch', g: 'device', n: 'Senter & SOS', d: 'Senter, sinyal SOS & strobo', i: 'sun', c: '#ca8a04', nw: true, k: 'senter flash lampu sos darurat', f: toolTorch },
+  { id: 'ruler', g: 'device', n: 'Penggaris layar', d: 'Ukur benda kecil langsung di layar HP', i: 'resize', c: '#475569', nw: true, k: 'penggaris ukur cm mm', f: toolRuler },
+  { id: 'reaction', g: 'daily', n: 'Tes refleks', d: 'Seberapa cepat reaksimu? (ms)', i: 'sparkle', c: '#16a34a', nw: true, hot: true, k: 'refleks reaksi cepat game', f: toolReaction },
+  { id: 'wheel', g: 'daily', n: 'Roda putar', d: 'Spin wheel untuk undian & giveaway', i: 'refresh', c: '#e11d48', nw: true, hot: true, k: 'roda putar spin wheel undian giveaway', f: toolWheel },
+  { id: 'plat', g: 'daily', n: 'Cek plat nomor daerah', d: 'B, D, AB, L… asal kendaraan dari mana', i: 'hash', c: '#111827', nw: true, hot: true, k: 'plat nomor kendaraan daerah', f: toolPlat },
+  { id: 'prompter', g: 'work', n: 'Teleprompter', d: 'Naskah berjalan untuk konten & live', i: 'text', c: '#7c3aed', nw: true, k: 'teleprompter naskah konten live', f: toolPrompter },
+  { id: 'thr', g: 'work', n: 'Kalkulator THR', d: 'Hitung THR sesuai aturan Kemnaker', i: 'gift', c: '#059669', nw: true, k: 'thr lebaran gaji tunjangan', f: toolThr },
+  { id: 'nabung', g: 'calc', n: 'Target nabung & dana darurat', d: 'Harus nabung berapa per hari/bulan?', i: 'chart', c: '#2563eb', nw: true, k: 'nabung tabungan dana darurat target', f: toolNabung },
   { id: 'breach', g: 'safe', n: 'Cek kebocoran data email', d: 'Apakah emailmu bocor di Tokopedia, Canva, dll?', i: 'shield', c: '#dc2626', nw: true, hot: true, k: 'bocor data breach email hack', f: toolBreach },
   { id: 'scamlink', g: 'safe', n: 'Cek link penipuan', d: 'Deteksi link phishing & APK undangan palsu', i: 'link', c: '#b91c1c', nw: true, hot: true, k: 'penipuan phishing apk undangan link aman', f: toolScamLink },
   { id: 'forensic', g: 'safe', n: 'Cek foto editan', d: 'Forensik bukti transfer/KTP palsu (ELA)', i: 'search', c: '#7c2d12', nw: true, hot: true, k: 'foto editan palsu bukti transfer forensik', f: toolForensic },

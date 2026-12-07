@@ -26,7 +26,10 @@ Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke ma
 
 ---
 
-## Keamanan & privasi (baru)
+## Musik, sensor & seru (baru)
+- Tuner gitar/ukulele/bass, pengukur kebisingan (dB), metronom, tes pendengaran, kamera deteksi warna, cek kekuatan password, senter & SOS, penggaris layar, tes refleks, roda putar, cek plat nomor daerah, teleprompter, kalkulator THR, target nabung & dana darurat.
+
+## Keamanan & privasi
 - Cek kebocoran data email, cek link penipuan (phishing/APK undangan palsu), cek foto editan (forensik ELA), email sementara, brankas enkripsi AES-256, pesan rahasia di gambar, lacak IP & domain.
 - Juga: cek operator nomor HP, arah kiblat & kompas, kode Morse, tes mengetik, foto jadi sketsa/kartun, QR estetik + logo, pemendek link.
 

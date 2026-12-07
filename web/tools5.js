@@ -175,7 +175,7 @@ function toolShorten() {
   openSheet(`${head('Pemendek link')}
     <div class="input-wrap"><input class="input" id="u" placeholder="https://link-panjang-sekali.com/…" autocapitalize="off" inputmode="url"><button class="inline-btn" id="pa">${I.clip}Tempel</button></div>
     <button class="btn primary block" id="go">${I.link} Pendekkan</button><div id="out"></div>
-    <div class="note">Memakai is.gd (gratis, tanpa iklan). Untuk link toko, formulir, atau bio.</div>`);
+    <div class="note">Memakai TinyURL/is.gd (gratis, tanpa iklan). Untuk link toko, formulir, atau bio.</div>`);
   $('#pa').onclick = async () => ($('#u').value = (await readClipboard()).trim());
   $('#go').onclick = async () => {
     const b = $('#go'); busy(b, true, 'Memendekkan…');

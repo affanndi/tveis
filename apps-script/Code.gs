@@ -31,7 +31,7 @@
  *   (instance cobalt milikmu sendiri untuk YouTube, SoundCloud, Vimeo, Twitch, dll)
  */
 
-var VERSION = '2.5.0';
+var VERSION = '2.5.1';
 var CONFIG_URL = 'https://raw.githubusercontent.com/affanndi/tveis/main/config.json';
 var UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var UA_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -1454,7 +1454,9 @@ function breach_(email) {
     if (s.code === 200) { try { var k = JSON.parse(s.text); out.breaches = ((k.breaches && k.breaches[0]) || []).map(function (n) { return { name: n, data: [] }; }); out.found = out.breaches.length > 0; } catch (e) {} }
     else if (s.code !== 404) throw new Error('Layanan cek kebocoran sedang sibuk. Coba lagi nanti.');
   }
-  cache.put(ck, JSON.stringify(out), 3600);
+  out.breaches.forEach(function (b) { b.desc = String(b.desc || '').slice(0, 160); });
+  var js = JSON.stringify(out);
+  if (js.length < 90000) { try { cache.put(ck, js, 3600); } catch (e) {} }
   return out;
 }
 
@@ -1504,10 +1506,13 @@ function shorten_(url) {
   url = String(url || '').trim();
   if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(url)) throw new Error('Link tidak valid');
   rateLimit_('sh', 30, 60);
-  var r = fetch_('https://is.gd/create.php?format=json&url=' + encodeURIComponent(url));
-  var j = {}; try { j = JSON.parse(r.text); } catch (e) {}
-  if (!j.shorturl) throw new Error(j.errormessage || 'Gagal memendekkan link');
-  return { short: j.shorturl };
+  var u = encodeURIComponent(url), tries = [
+    function () { var r = fetch_('https://tinyurl.com/api-create.php?url=' + u); return r.code === 200 && /^https?:\/\/tinyurl\.com\//.test(r.text.trim()) ? r.text.trim() : ''; },
+    function () { var r = fetch_('https://is.gd/create.php?format=json&url=' + u); var j = JSON.parse(r.text); return j.shorturl || ''; },
+    function () { var r = fetch_('https://da.gd/s?url=' + u); return r.code === 200 && /^https?:\/\/da\.gd\//.test(r.text.trim()) ? r.text.trim() : ''; }
+  ];
+  for (var i = 0; i < tries.length; i++) { try { var s = tries[i](); if (s) return { short: s }; } catch (e) {} }
+  throw new Error('Gagal memendekkan link, coba lagi nanti');
 }
 
 /* ============================================================

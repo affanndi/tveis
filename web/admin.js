@@ -99,7 +99,7 @@ const Admin = {
     if (u.banned) tags.push('<span class="badge bad">NONAKTIF</span>');
     return `<div class="item click user-row ${u.banned ? 'banned' : ''}" data-u="${esc(u.username)}"><div class="av">${esc((u.name || u.username).charAt(0).toUpperCase())}</div>
       <div class="meta"><b>${esc(u.name)} <span style="color:var(--muted);font-weight:500">@${esc(u.username)}</span></b>
-      <small>${u.admin ? 'Admin' : u.pro && u.proSource !== 'promo' ? (u.proUntil === -1 ? 'Pro selamanya' : 'Pro s/d ' + fmtDate(u.proUntil)) : 'Gratis'} · aktif ${ago(u.lastSeen)}</small></div>
+      <small>${u.email ? esc(u.email) + ' · ' : ''}${u.admin ? 'Admin' : u.pro && u.proSource !== 'promo' ? (u.proUntil === -1 ? 'Pro selamanya' : 'Pro s/d ' + fmtDate(u.proUntil)) : 'Gratis'} · aktif ${ago(u.lastSeen)}</small></div>
       <div class="tags">${tags.join('')}</div></div>`;
   },
   bindUserRows(list) {
@@ -222,10 +222,43 @@ const Admin = {
     $('#qSave').onclick = () => save({ qris: $('#qTx').value.trim() }, 'QRIS disimpan');
   },
 
+
+  /* ---------------- Fitur: atur gratis / member / Pro ---------------- */
+  async features() {
+    const s = (await adm('stats')).settings || {};
+    const acc = { ...(s.access || {}) };
+    const LV = [['free', 'Gratis'], ['member', 'Member'], ['pro', 'Pro']];
+    const row = (id, name, desc, def, icon, color) => {
+      const cur = acc[id] || def;
+      return `<div class="feat-row"><div class="ti" style="--c:${color || 'var(--grad)'}">${I[icon] || I.grid}</div><div class="meta"><b>${esc(name)}</b><small>${esc(desc)}</small></div>
+        <div class="seg lv" data-id="${id}" data-def="${def}">${LV.map(([v, l]) => `<button data-v="${v}" class="${cur === v ? 'on' : ''} ${v}">${l}</button>`).join('')}</div></div>`;
+    };
+    const cats = TOOL_CATS.map(([g, label]) => `<div class="section-title">${label}</div>${TOOLS.filter((t) => t.g === g).map((t) => row(t.id, t.n, t.d, t.lv || 'free', t.i, t.c)).join('')}`).join('');
+    this.body(`<div class="card">
+        <div class="card-h">${I.lock}<b>Atur akses fitur</b></div>
+        <div class="note"><b>Gratis</b> = semua orang tanpa login · <b>Member</b> = wajib masuk akun · <b>Pro</b> = khusus pengguna Pro. Perubahan berlaku untuk semua pengguna setelah disimpan.</div>
+        <div class="filter-chips" style="flex-wrap:wrap;margin-top:12px"><button id="allFree">Semua gratis</button><button id="allDef">Kembalikan bawaan</button></div>
+        <div class="section-title">Halaman utama</div>
+        ${FEATURES.map((f) => row(f.id, f.n, f.d, f.def, f.id === 'download' ? 'download' : 'search')).join('')}
+        ${cats}
+        <button class="btn primary block feat-save" id="fSave">Simpan pengaturan akses</button>
+      </div>`);
+    const paint = () => $$('#admBody .seg.lv').forEach((sg) => { const cur = acc[sg.dataset.id] || sg.dataset.def; $$('button', sg).forEach((b) => b.classList.toggle('on', b.dataset.v === cur)); });
+    $$('#admBody .seg.lv button').forEach((b) => (b.onclick = () => { const sg = b.parentElement; acc[sg.dataset.id] = b.dataset.v; paint(); }));
+    $('#allFree').onclick = () => { $$('#admBody .seg.lv').forEach((sg) => (acc[sg.dataset.id] = 'free')); paint(); toast('Belum disimpan, ketuk Simpan'); };
+    $('#allDef').onclick = () => { Object.keys(acc).forEach((k) => delete acc[k]); paint(); };
+    $('#fSave').onclick = async () => {
+      const b = $('#fSave'); busy(b, true, 'Menyimpan…');
+      const clean = {}; $$('#admBody .seg.lv').forEach((sg) => { const v = acc[sg.dataset.id]; if (v && v !== sg.dataset.def) clean[sg.dataset.id] = v; });
+      try { await adm('settings', { access: clean }); await loadInfo(); toast('Akses fitur disimpan'); } catch (e) { toast(e.message); }
+      busy(b, false);
+    };
+  },
+
   /* ---------------- Pengguna ---------------- */
   async users() {
     this.body(`<div class="card">
-        <div class="input-wrap"><span class="lead-ic">${I.search}</span><input class="input" id="uQ" placeholder="Cari username atau nama…" value="${esc(this.q)}" autocomplete="off"></div>
+        <div class="input-wrap"><span class="lead-ic">${I.search}</span><input class="input" id="uQ" placeholder="Cari username, nama, atau email…" value="${esc(this.q)}" autocomplete="off"></div>
         <div class="filter-chips" id="uF">${[['all', 'Semua'], ['pro', 'Pro'], ['free', 'Gratis'], ['admin', 'Admin'], ['banned', 'Nonaktif']].map(([v, l]) => `<button data-f="${v}" class="${v === this.filter ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="note" id="uN"></div>
         <div class="files" id="uL"><div class="skeleton" style="height:60px"></div></div>
@@ -263,7 +296,7 @@ const Admin = {
     openSheet(`<div class="sheet-head"><h2>@${esc(u.username)}</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
       <div class="plan-top"><div class="big">${esc((u.name || u.username).charAt(0).toUpperCase())}</div>
         <div class="who"><b>${esc(u.name)} ${u.admin ? '<span class="badge admin">ADMIN</span>' : u.pro && u.proSource !== 'promo' ? `<span class="badge pro">${I.crown}PRO</span>` : '<span class="badge">GRATIS</span>'}${u.banned ? '<span class="badge bad">NONAKTIF</span>' : ''}</b>
-        <small>Daftar ${u.created ? fmtDate(u.created) : '-'} · aktif ${ago(u.lastSeen)}</small></div></div>
+        <small>${u.email ? esc(u.email) + (u.emailVerified ? ' ✓' : ' (belum verifikasi)') : 'Belum ada email'}<br>Daftar ${u.created ? fmtDate(u.created) : '-'} · aktif ${ago(u.lastSeen)}</small></div></div>
       <div class="plan-meter">${I.crown}<div><b>${u.admin ? 'Admin selalu Pro' : u.personalPro === -1 ? 'Pro selamanya' : u.personalPro > Date.now() ? `Pro sampai ${fmtDate(u.personalPro)} (sisa ${daysLeft(u.personalPro)} hari)` : 'Tidak punya Pro'}</b>
         <small>${u.proSource ? 'Sumber: ' + esc(u.proSource) : 'Hadiahkan Pro di bawah. Masa Pro ditambahkan ke sisa yang ada.'}</small></div></div>
       ${u.admin ? '' : `<label class="lbl">Hadiahkan Pro</label>
@@ -271,7 +304,6 @@ const Admin = {
       ${u.personalPro ? `<button class="btn block danger" data-gift="0">${I.ban} Cabut Pro</button>` : ''}`}
       <label class="lbl">Kelola akun</label>
       <div class="files">
-        ${me || u.adminLocked ? '' : `<div class="item click" id="aRole"><div class="ic">${I.shield}</div><div class="meta"><b>${u.admin ? 'Cabut status admin' : 'Jadikan admin'}</b><small>${u.admin ? 'Kembali jadi member biasa' : 'Bisa membuka dashboard ini'}</small></div></div>`}
         <div class="item click" id="aPw"><div class="ic">${I.key}</div><div class="meta"><b>Reset password</b><small>Untuk pengguna yang lupa password</small></div></div>
         ${me || u.admin ? '' : `<div class="item click" id="aBan"><div class="ic" style="color:var(--warn)">${I.ban}</div><div class="meta"><b>${u.banned ? 'Aktifkan lagi' : 'Nonaktifkan akun'}</b><small>${u.banned ? 'Pengguna bisa masuk lagi' : 'Tidak bisa masuk & sesi dihentikan'}</small></div></div>
         <div class="item click" id="aDel"><div class="ic" style="color:var(--danger)">${I.trash}</div><div class="meta"><b>Hapus akun</b><small>Permanen, tidak bisa dibatalkan</small></div></div>`}
@@ -286,7 +318,6 @@ const Admin = {
     };
     $$('[data-gift]').forEach((b) => (b.onclick = () => { const d = +b.dataset.gift; if (d === 0 && !confirm2(`Cabut Pro @${u.username}?`)) return; gift(d, b); }));
     const gc = $('#gCustom'); if (gc) gc.onclick = () => { const v = prompt('Berapa hari Pro yang dihadiahkan?', '14'); const d = parseInt(v, 10); if (d > 0 && d <= 3650) gift(d, gc); else if (v != null) toast('Isi angka 1–3650'); };
-    const ar = $('#aRole'); if (ar) ar.onclick = async () => { if (!confirm2(u.admin ? `Cabut admin @${u.username}?` : `Jadikan @${u.username} admin? Ia bisa mengelola semua pengguna.`)) return; try { await adm('role', { username: u.username, role: u.admin ? 'member' : 'admin' }); done('Peran diperbarui'); } catch (e) { err(e); } };
     $('#aPw').onclick = async () => { const p = prompt(`Password baru untuk @${u.username} (min. 6 karakter):`); if (p == null) return; try { await adm('resetPassword', { username: u.username, password: p }); done('Password direset. Beri tahu pengguna password barunya.'); } catch (e) { err(e); } };
     const ab = $('#aBan'); if (ab) ab.onclick = async () => { if (!u.banned && !confirm2(`Nonaktifkan @${u.username}?`)) return; try { await adm('ban', { username: u.username, banned: !u.banned }); done(u.banned ? 'Akun diaktifkan' : 'Akun dinonaktifkan'); } catch (e) { err(e); } };
     const ad = $('#aDel'); if (ad) ad.onclick = async () => { const v = prompt(`Ketik "${u.username}" untuk menghapus akun ini secara permanen.`); if (v !== u.username) { if (v != null) toast('Username tidak cocok, batal'); return; } try { await adm('deleteUser', { username: u.username }); done('Akun dihapus'); } catch (e) { err(e); } };
@@ -369,8 +400,8 @@ const Admin = {
           <input type="checkbox" id="clz" ${s.closed ? 'checked' : ''}></div>
       </div>
       <div class="card">
-        <div class="card-h">${I.shield}<b>Admin utama</b></div>
-        <div class="note">Admin utama diatur di Apps Script → Project Settings → Script properties → <code>ADMINS</code> (pisahkan koma). Admin lain bisa ditambah dari tab Pengguna.</div>
+        <div class="card-h">${I.shield}<b>Akses dashboard</b></div>
+        <div class="note">Dashboard admin hanya bisa dibuka oleh akun pemilik aplikasi dengan email <b>azzamfandy6@gmail.com</b> yang sudah terverifikasi. Untuk menggantinya, ubah <code>OWNER_EMAIL</code> di Code.gs.</div>
       </div>`);
     const save = async (body, msg) => { try { await adm('settings', body); toast(msg); loadInfo(); this.load(); } catch (e) { toast(e.message); } };
     const getK = segment($('#anK'));

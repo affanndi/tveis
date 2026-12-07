@@ -124,7 +124,7 @@ const Shop = {
     openSheet(`<div class="sheet-head"><div class="ti" style="--c:linear-gradient(135deg,#ffd66b,#ff9f45);color:#3b2200">${I.crown}</div><h2>Beli Tveis Pro</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div><div id="shopBody"><div class="skeleton"></div></div>`);
     const d = await this.load();
     const body = $('#shopBody'); if (!body) return;
-    if (!d) { body.innerHTML = '<div class="err">Server belum diatur. Buka Akun → Server.</div>'; return; }
+    if (!d) { body.innerHTML = '<div class="err">Server Tveis sedang tidak tersedia. Coba lagi sebentar.</div>'; return; }
     if (!d.enabled) { body.innerHTML = '<div class="note warn">Pembelian Pro sedang ditutup sementara. Coba lagi nanti.</div>'; return; }
     body.innerHTML = `${this.flashBar(d)}${this.planCards(d, true)}
       <div class="perks gold">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>

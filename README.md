@@ -10,9 +10,11 @@ Semua tools dalam satu aplikasi — versi **Android (APK)** dan **Web**.
 | **Video & audio** | Kompres video, HD-kan video (720p/1080p/2K + pertajam), potong video, video → MP3, potong audio / nada dering, thumbnail YouTube. |
 | **PDF** | Kompres PDF (3 tingkat), gabung, pisah, atur halaman (putar/hapus), PDF → gambar, gambar → PDF. |
 | **Teks & lainnya** | Buat & pindai QR code, pembuat password, alat teks (hitung kata, ubah huruf), gambar ⇄ Base64. |
-| **Akun** | Daftar/masuk, dashboard paket (Gratis/Pro), tukar kode hadiah, ubah nama & password. |
+| **Akun** | Daftar dengan email + kode verifikasi, masuk pakai username/email, lupa password lewat kode email, dashboard paket (Gratis/Pro), tukar kode hadiah. |
+| **Pelajar & mahasiswa** | Foto ke teks (OCR), scan dokumen ke PDF, kalkulator IPK, daftar pustaka (APA/IEEE/Harvard/MLA), timer belajar, konversi satuan, tanda tangan digital, pas foto siap cetak, hitung tanggal & umur. |
+| **UMKM & usaha** | Nota/invoice PDF, kwitansi + terbilang, HPP & harga jual, diskon/PPN/persen, link & QR WhatsApp, angka ke terbilang. |
 | **Beli Pro (QRIS)** | Pilih paket → bayar QRIS bernominal unik (ShopeePay, GoPay, OVO, DANA, m-banking) → ketuk "Saya sudah bayar" → Pro aktif begitu admin konfirmasi. Ada flash sale dengan hitung mundur. |
-| **Admin** | Konfirmasi pembayaran & pendapatan, atur harga paket + flash sale + QRIS, statistik pengguna, hadiahkan Pro (7 hari–selamanya), kode hadiah, promo Pro untuk semua, pengumuman, nonaktifkan/reset/hapus akun, log aktivitas. |
+| **Admin** | Atur akses tiap fitur (Gratis/Member/Pro), konfirmasi pembayaran & pendapatan, atur harga paket + flash sale + QRIS, statistik pengguna, hadiahkan Pro (7 hari–selamanya), kode hadiah, promo Pro untuk semua, pengumuman, nonaktifkan/reset/hapus akun, log aktivitas. |
 
 Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke mana pun.
 
@@ -30,11 +32,10 @@ Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke ma
    - *Who has access*: **Anyone**
 5. Salin **Web app URL** (berakhiran `/exec`).
 6. Tempel URL itu ke `config.json` di repo ini pada `"backendUrl"` (edit lewat web GitHub). Semua HP & web langsung memakai URL baru tanpa build ulang.
-   Atau isi manual di aplikasi: **Setelan → URL server → Tes koneksi**.
 
-7. **Jadikan dirimu admin**: di Apps Script buka **Project Settings → Script properties → Add script property**, isi `ADMINS` = username Tveis kamu (pisahkan koma untuk beberapa admin). Masuk ulang di aplikasi → menu **Admin** muncul.
+7. **Admin**: dashboard admin hanya terbuka untuk akun Tveis yang memakai email **azzamfandy6@gmail.com** (sudah diverifikasi dengan kode email). Daftar akun di aplikasi dengan email itu, atau tambahkan email itu di Akun. Untuk mengganti pemilik, ubah `OWNER_EMAIL` di `Code.gs`.
 
-8. Jalankan lagi fungsi **`tesIzin`** sekali dan izinkan akses email, supaya kamu dapat email setiap ada pembeli yang bilang sudah bayar. (Opsional: Script property `ADMIN_EMAIL` untuk alamat lain.)
+8. Jalankan fungsi **`tesIzin`** sekali dan izinkan akses email. Dibutuhkan untuk mengirim kode daftar/lupa password dan notifikasi pesanan. Email dikirim dari akun Google pemilik Apps Script dengan nama pengirim "Tveis" (kuota Gmail biasa ±100 email/hari).
 
 ### Pembayaran QRIS
 
@@ -44,10 +45,12 @@ QRIS statis tidak mengirim notifikasi ke server, jadi Tveis memakai **nominal un
 
 | Paket | Cara dapat | Isi |
 |---|---|---|
-| Tamu | tanpa login | Unduh sosmed + alat dasar |
-| Member (gratis) | daftar | + Lihat profil publik, tukar kode hadiah |
-| Pro | beli lewat QRIS, hadiah admin, kode hadiah, promo, atau Pro sambutan | + HD gambar/video, potong video & audio, MP3, kolase, gabung PDF |
-| Admin | Script property `ADMINS` atau dijadikan admin oleh admin lain | Selalu Pro + dashboard admin |
+| Tamu | tanpa login | Fitur yang diatur **Gratis** |
+| Member (gratis) | daftar dengan email | + fitur **Member** (bawaan: Profil, OCR) |
+| Pro | beli lewat QRIS, hadiah admin, kode hadiah, promo, atau Pro sambutan | + fitur **Pro** (bawaan: HD gambar/video, potong video & audio, MP3, kolase, gabung PDF) |
+
+Semua bisa diubah di **Admin → Fitur**.
+| Admin | hanya akun dengan email pemilik (`OWNER_EMAIL`) | Selalu Pro + dashboard admin |
 
 Data akun, kode, dan pengaturan disimpan di Script Properties (batas ±500 KB ≈ ±1.000 akun). Pengecekan Pro untuk alat dilakukan di aplikasi (alat berjalan di perangkat); fitur server seperti "Profil" dicek di server.
 
@@ -60,7 +63,7 @@ Setelah centang hijau, buka **Releases** → unduh `Tveis-1.0.X.apk` → buka di
 
 Kalau build gagal, detail error otomatis dibuat sebagai **Issue** di repo.
 
-Aplikasi mengecek versi baru dari Releases tiap dibuka; tombol "Perbarui" muncul di Setelan.
+Aplikasi mengecek versi baru dari Releases tiap dibuka; tombol "Perbarui" muncul di halaman Akun.
 
 ## 3. Versi web (GitHub Pages)
 

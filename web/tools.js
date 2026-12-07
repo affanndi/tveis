@@ -11,7 +11,8 @@ const LIBS = {
   pdflib: { files: ['pdf-lib.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/', test: () => window.PDFLib },
   lame: { files: ['lame.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/', test: () => window.lamejs },
   qrcode: { files: ['qrcode.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/', test: () => window.QRCode },
-  jsqr: { files: ['jsQR.js'], cdn: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/', test: () => window.jsQR }
+  jsqr: { files: ['jsQR.js'], cdn: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/', test: () => window.jsQR },
+  tesseract: { files: ['tesseract.min.js'], cdn: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/', test: () => window.Tesseract, local: false }
 };
 const _libP = {};
 function loadScript(src) {
@@ -22,7 +23,7 @@ function loadLib(name) {
   const L = LIBS[name];
   return (_libP[name] = (async () => {
     if (L.test()) return;
-    for (const base of ['vendor/', L.cdn]) {
+    for (const base of L.local === false ? [L.cdn] : ['vendor/', L.cdn]) {
       try { for (const f of L.files) await loadScript(base + f); if (L.test()) { L.after && L.after(base); return; } } catch {}
     }
     delete _libP[name];
@@ -1182,45 +1183,66 @@ function toolBase64() {
 /* =========================================================
  * Daftar alat + pencarian
  * ========================================================= */
-const TOOL_CATS = [['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['etc', 'Teks & lainnya']];
+const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['etc', 'Teks & lainnya']];
+/* lv = akses bawaan (free | member | pro); admin bisa mengubahnya di Dashboard → Fitur */
 const TOOLS = [
-  { g: 'img', n: 'Kompres gambar', d: 'Perkecil ukuran foto tanpa terlihat beda', i: 'shrink', c: '#7b4dff', k: 'kecil compress jpg', f: toolImgCompress },
-  { g: 'img', n: 'HD-kan gambar', d: 'Perbesar 2–4× & pertajam foto buram', i: 'sparkle', c: '#e0457b', pro: true, k: 'upscale jernih tajam', f: toolImgHD },
-  { g: 'img', n: 'Potong & putar gambar', d: 'Crop 1:1, 4:5, 16:9, putar & balik', i: 'crop', c: '#2a9df4', nw: true, k: 'crop rotate flip', f: toolImgCrop },
-  { g: 'img', n: 'Ubah format & ukuran', d: 'JPG, PNG, WEBP, resize, persegi', i: 'resize', c: '#3478ff', k: 'convert png webp', f: toolImgConvert },
-  { g: 'img', n: 'Watermark gambar', d: 'Tambah teks © ke banyak foto sekaligus', i: 'drop', c: '#0fa3b1', nw: true, k: 'tanda air copyright', f: toolWatermark },
-  { g: 'img', n: 'Kolase foto', d: 'Gabung 2–12 foto jadi satu', i: 'collage', c: '#f06292', pro: true, nw: true, k: 'grid collage gabung foto', f: toolCollage },
-  { g: 'img', n: 'Palet warna', d: 'Ambil warna dominan + kode HEX', i: 'palette', c: '#ff8a3d', nw: true, k: 'warna color hex', f: toolPalette },
-  { g: 'img', n: 'Hapus metadata', d: 'Cek & buang lokasi GPS dari foto', i: 'lock', c: '#2ab37a', k: 'exif gps privasi', f: toolExif },
-  { g: 'vid', n: 'Kompres video', d: 'Kecilkan video untuk WA/upload', i: 'shrink', c: '#ff7a45', k: 'kecil compress mp4', f: () => videoTool('compress') },
-  { g: 'vid', n: 'HD-kan video', d: 'Naikkan ke 1080p/2K + pertajam', i: 'sparkle', c: '#d63e78', pro: true, k: 'upscale jernih', f: () => videoTool('hd') },
-  { g: 'vid', n: 'Potong video', d: 'Ambil bagian tertentu dari video', i: 'cut', c: '#8e5cf7', pro: true, nw: true, k: 'trim cut klip', f: toolVideoTrim },
-  { g: 'vid', n: 'Video ke MP3', d: 'Ambil audio dari video', i: 'music', c: '#20b5c4', pro: true, k: 'audio convert lagu', f: toolToMp3 },
-  { g: 'vid', n: 'Potong audio', d: 'Potong lagu jadi nada dering + fade', i: 'wave', c: '#14b88a', pro: true, nw: true, k: 'ringtone trim mp3 nada dering', f: toolAudioTrim },
-  { g: 'vid', n: 'Thumbnail YouTube', d: 'Unduh gambar sampul resolusi penuh', i: 'yt', c: '#e62117', k: 'cover sampul', f: toolYtThumb },
-  { g: 'pdf', n: 'Kompres PDF', d: 'Perkecil PDF untuk dikirim', i: 'shrink', c: '#e64545', k: 'kecil compress', f: toolPdfCompress },
-  { g: 'pdf', n: 'Gabung PDF', d: 'Satukan beberapa PDF', i: 'merge', c: '#a052ff', pro: true, k: 'merge satukan', f: toolPdfMerge },
-  { g: 'pdf', n: 'Pisah PDF', d: 'Ambil halaman tertentu / pecah per halaman', i: 'split', c: '#d9822b', nw: true, k: 'split ekstrak halaman', f: () => toolPdfPages('split') },
-  { g: 'pdf', n: 'Atur halaman PDF', d: 'Putar & hapus halaman', i: 'layers', c: '#5b6cff', nw: true, k: 'rotate putar hapus halaman', f: () => toolPdfPages('edit') },
-  { g: 'pdf', n: 'PDF ke gambar', d: 'Jadikan tiap halaman JPG/PNG', i: 'image', c: '#c2410c', nw: true, k: 'convert jpg png', f: toolPdfToImg },
-  { g: 'pdf', n: 'Gambar ke PDF', d: 'Foto / scan jadi satu PDF', i: 'file', c: '#3478ff', k: 'convert scan', f: toolImgPdf },
-  { g: 'etc', n: 'Buat QR code', d: 'Dari link atau teks apa pun', i: 'qr', c: '#454d63', k: 'barcode', f: toolQr },
-  { g: 'etc', n: 'Pindai QR code', d: 'Baca QR dari foto / screenshot', i: 'scan', c: '#2f855a', nw: true, k: 'scan baca barcode', f: toolQrScan },
-  { g: 'etc', n: 'Pembuat password', d: 'Password acak yang kuat', i: 'key', c: '#b7791f', nw: true, k: 'sandi random generator', f: toolPassword },
-  { g: 'etc', n: 'Alat teks', d: 'Hitung kata, huruf besar/kecil, rapikan', i: 'text', c: '#6b7280', nw: true, k: 'kata karakter word count', f: toolText },
-  { g: 'etc', n: 'Gambar ⇄ Base64', d: 'Ubah gambar ke kode & sebaliknya', i: 'code', c: '#374151', nw: true, k: 'encode decode data uri', f: toolBase64 }
+  { id: 'ocr', g: 'edu', n: 'Foto ke teks (OCR)', d: 'Salin tulisan dari foto buku & catatan', i: 'scan', c: '#5b6cff', lv: 'member', nw: true, k: 'ocr scan tulisan catatan', f: toolOcr },
+  { id: 'scan', g: 'edu', n: 'Scan dokumen', d: 'Foto tugas jadi PDF rapi & terang', i: 'file', c: '#0ea5a4', nw: true, k: 'scanner camscanner tugas pdf', f: toolScanDoc },
+  { id: 'ipk', g: 'edu', n: 'Kalkulator IPK', d: 'Hitung IPS & IPK dari SKS dan nilai', i: 'chart', c: '#7b4dff', nw: true, k: 'gpa ips nilai kuliah', f: toolIpk },
+  { id: 'cite', g: 'edu', n: 'Daftar pustaka', d: 'Sitasi APA, IEEE, Harvard, MLA', i: 'text', c: '#c2410c', nw: true, k: 'sitasi citation referensi skripsi', f: toolCitation },
+  { id: 'pomo', g: 'edu', n: 'Timer belajar', d: 'Pomodoro fokus 25 menit + istirahat', i: 'timer', c: '#e0457b', nw: true, k: 'pomodoro fokus', f: toolPomodoro },
+  { id: 'unit', g: 'edu', n: 'Konversi satuan', d: 'Panjang, berat, suhu, luas, data', i: 'swap', c: '#2a9df4', nw: true, k: 'satuan convert', f: toolUnits },
+  { id: 'sign', g: 'edu', n: 'Tanda tangan digital', d: 'Buat TTD PNG transparan', i: 'edit', c: '#334155', nw: true, k: 'ttd signature', f: toolSignature },
+  { id: 'pasfoto', g: 'edu', n: 'Pas foto', d: '2×3, 3×4, 4×6 siap cetak 4R/A4', i: 'user', c: '#d97706', nw: true, k: 'foto lamaran ktp ijazah', f: toolPasFoto },
+  { id: 'date', g: 'edu', n: 'Hitung tanggal & umur', d: 'Umur, selisih hari, tambah tanggal', i: 'timer', c: '#14b88a', nw: true, k: 'umur tanggal hari', f: toolDates },
+  { id: 'invoice', g: 'biz', n: 'Nota & invoice', d: 'Nota rapi PDF dengan terbilang', i: 'ticket', c: '#3478ff', nw: true, k: 'nota faktur invoice struk', f: toolInvoice },
+  { id: 'kwitansi', g: 'biz', n: 'Kwitansi', d: 'Kwitansi PDF + terbilang otomatis', i: 'file', c: '#0f766e', nw: true, k: 'kwitansi bukti bayar', f: toolKwitansi },
+  { id: 'hpp', g: 'biz', n: 'HPP & harga jual', d: 'Hitung modal, margin, titik impas', i: 'chart', c: '#16a34a', nw: true, k: 'hpp modal margin untung', f: toolHpp },
+  { id: 'diskon', g: 'biz', n: 'Diskon, PPN & persen', d: 'Diskon bertingkat & pajak', i: 'hash', c: '#ea580c', nw: true, k: 'diskon ppn pajak persen', f: toolDiscount },
+  { id: 'wa', g: 'biz', n: 'Link & QR WhatsApp', d: 'wa.me + pesan otomatis + QR', i: 'link', c: '#16a34a', nw: true, k: 'whatsapp wa link order', f: toolWaLink },
+  { id: 'terbilang', g: 'biz', n: 'Angka ke terbilang', d: '1.250.000 → satu juta dua ratus…', i: 'text', c: '#6b7280', nw: true, k: 'terbilang angka', f: toolTerbilang },
+  { id: 'imgcompress', g: 'img', n: 'Kompres gambar', d: 'Perkecil ukuran foto tanpa terlihat beda', i: 'shrink', c: '#7b4dff', k: 'kecil compress jpg', f: toolImgCompress },
+  { id: 'imghd', g: 'img', n: 'HD-kan gambar', d: 'Perbesar 2–4× & pertajam foto buram', i: 'sparkle', c: '#e0457b', lv: 'pro', k: 'upscale jernih tajam', f: toolImgHD },
+  { id: 'crop', g: 'img', n: 'Potong & putar gambar', d: 'Crop 1:1, 4:5, 16:9, putar & balik', i: 'crop', c: '#2a9df4', k: 'crop rotate flip', f: toolImgCrop },
+  { id: 'convert', g: 'img', n: 'Ubah format & ukuran', d: 'JPG, PNG, WEBP, resize, persegi', i: 'resize', c: '#3478ff', k: 'convert png webp', f: toolImgConvert },
+  { id: 'watermark', g: 'img', n: 'Watermark gambar', d: 'Tambah teks © ke banyak foto sekaligus', i: 'drop', c: '#0fa3b1', k: 'tanda air copyright', f: toolWatermark },
+  { id: 'collage', g: 'img', n: 'Kolase foto', d: 'Gabung 2–12 foto jadi satu', i: 'collage', c: '#f06292', lv: 'pro', k: 'grid collage gabung foto', f: toolCollage },
+  { id: 'palette', g: 'img', n: 'Palet warna', d: 'Ambil warna dominan + kode HEX', i: 'palette', c: '#ff8a3d', k: 'warna color hex', f: toolPalette },
+  { id: 'exif', g: 'img', n: 'Hapus metadata', d: 'Cek & buang lokasi GPS dari foto', i: 'lock', c: '#2ab37a', k: 'exif gps privasi', f: toolExif },
+  { id: 'vidcompress', g: 'vid', n: 'Kompres video', d: 'Kecilkan video untuk WA/upload', i: 'shrink', c: '#ff7a45', k: 'kecil compress mp4', f: () => videoTool('compress') },
+  { id: 'vidhd', g: 'vid', n: 'HD-kan video', d: 'Naikkan ke 1080p/2K + pertajam', i: 'sparkle', c: '#d63e78', lv: 'pro', k: 'upscale jernih', f: () => videoTool('hd') },
+  { id: 'vidtrim', g: 'vid', n: 'Potong video', d: 'Ambil bagian tertentu dari video', i: 'cut', c: '#8e5cf7', lv: 'pro', k: 'trim cut klip', f: toolVideoTrim },
+  { id: 'mp3', g: 'vid', n: 'Video ke MP3', d: 'Ambil audio dari video', i: 'music', c: '#20b5c4', lv: 'pro', k: 'audio convert lagu', f: toolToMp3 },
+  { id: 'audiotrim', g: 'vid', n: 'Potong audio', d: 'Potong lagu jadi nada dering + fade', i: 'wave', c: '#14b88a', lv: 'pro', k: 'ringtone trim mp3 nada dering', f: toolAudioTrim },
+  { id: 'ytthumb', g: 'vid', n: 'Thumbnail YouTube', d: 'Download gambar sampul resolusi penuh', i: 'yt', c: '#e62117', k: 'cover sampul', f: toolYtThumb },
+  { id: 'pdfcompress', g: 'pdf', n: 'Kompres PDF', d: 'Perkecil PDF untuk dikirim', i: 'shrink', c: '#e64545', k: 'kecil compress', f: toolPdfCompress },
+  { id: 'pdfmerge', g: 'pdf', n: 'Gabung PDF', d: 'Satukan beberapa PDF', i: 'merge', c: '#a052ff', lv: 'pro', k: 'merge satukan', f: toolPdfMerge },
+  { id: 'pdfsplit', g: 'pdf', n: 'Pisah PDF', d: 'Ambil halaman tertentu / pecah per halaman', i: 'split', c: '#d9822b', k: 'split ekstrak halaman', f: () => toolPdfPages('split') },
+  { id: 'pdfpages', g: 'pdf', n: 'Atur halaman PDF', d: 'Putar & hapus halaman', i: 'layers', c: '#5b6cff', k: 'rotate putar hapus halaman', f: () => toolPdfPages('edit') },
+  { id: 'pdfimg', g: 'pdf', n: 'PDF ke gambar', d: 'Jadikan tiap halaman JPG/PNG', i: 'image', c: '#c2410c', k: 'convert jpg png', f: toolPdfToImg },
+  { id: 'imgpdf', g: 'pdf', n: 'Gambar ke PDF', d: 'Foto / scan jadi satu PDF', i: 'file', c: '#3478ff', k: 'convert scan', f: toolImgPdf },
+  { id: 'qr', g: 'etc', n: 'Buat QR code', d: 'Dari link atau teks apa pun', i: 'qr', c: '#454d63', k: 'barcode', f: toolQr },
+  { id: 'qrscan', g: 'etc', n: 'Pindai QR code', d: 'Baca QR dari foto / screenshot', i: 'scan', c: '#2f855a', k: 'scan baca barcode', f: toolQrScan },
+  { id: 'password', g: 'etc', n: 'Pembuat password', d: 'Password acak yang kuat', i: 'key', c: '#b7791f', k: 'sandi random generator', f: toolPassword },
+  { id: 'text', g: 'etc', n: 'Alat teks', d: 'Hitung kata, huruf besar/kecil, rapikan', i: 'text', c: '#6b7280', k: 'kata karakter word count', f: toolText },
+  { id: 'base64', g: 'etc', n: 'Gambar ⇄ Base64', d: 'Ubah gambar ke kode & sebaliknya', i: 'code', c: '#374151', k: 'encode decode data uri', f: toolBase64 }
 ];
+/* fitur di luar menu Alat yang aksesnya juga bisa diatur */
+const FEATURES = [{ id: 'download', n: 'Download sosmed', d: 'Halaman Unduh', def: 'free', noPro: false }, { id: 'stalk', n: 'Lihat profil publik', d: 'Halaman Profil', def: 'member' }];
+const toolLevel = (t) => accessOf(t.id, t.lv || (t.pro ? 'pro' : 'free'));
+window.FEATURES = FEATURES; window.toolLevel = toolLevel;
 window.TOOLS = TOOLS;
 
 function runTool(t) {
   const go = () => { _curTool = t; try { t.f(); } finally { _curTool = null; } };
-  if (t.pro) requirePro(t.n, go); else go();
+  const lv = toolLevel(t);
+  if (lv === 'pro') requirePro(t.n, go); else if (lv === 'member') requireLogin(t.n, go); else go();
 }
 
 let toolCat = 'all';
 function renderTools() {
   const q = $('#toolQ').value.trim().toLowerCase();
-  const match = (t) => (toolCat === 'all' || toolCat === t.g || (toolCat === 'pro' && t.pro) || (toolCat === 'new' && t.nw)) &&
+  const match = (t) => (toolCat === 'all' || toolCat === t.g || (toolCat === 'pro' && toolLevel(t) === 'pro') || (toolCat === 'new' && t.nw)) &&
     (!q || (t.n + ' ' + t.d + ' ' + (t.k || '')).toLowerCase().includes(q));
   let html = '', any = false;
   for (const [g, label] of TOOL_CATS) {
@@ -1228,7 +1250,7 @@ function renderTools() {
     if (!list.length) continue; any = true;
     html += `<div class="section-title">${label}</div><div class="tools">${list.map((t) => `<button class="tool" data-t="${TOOLS.indexOf(t)}">
       <div class="ti" style="--c:${t.c}">${I[t.i]}</div><b>${esc(t.n)}</b><small>${esc(t.d)}</small>
-      ${t.pro ? '<span class="pro-badge"></span>' : t.nw ? '<span class="new">BARU</span>' : ''}</button>`).join('')}</div>`;
+      ${toolLevel(t) === 'pro' ? '<span class="pro-badge"></span>' : toolLevel(t) === 'member' ? '<span class="mem-badge">MEMBER</span>' : t.nw ? '<span class="new">BARU</span>' : ''}</button>`).join('')}</div>`;
   }
   $('#toolList').innerHTML = html;
   $('#toolEmpty').classList.toggle('hidden', any);

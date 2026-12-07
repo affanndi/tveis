@@ -28,6 +28,8 @@ const fmtSize = (b) => {
   return (b / 1048576).toFixed(b < 10485760 ? 2 : 1) + ' MB';
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* akses fitur yang diatur admin: free | member | pro */
+const accessOf = (id, def) => ((store.get('info', null) || {}).access || {})[id] || def || 'free';
 
 /* ---------- jembatan Android ---------- */
 const Native = window.TveisNative || null;
@@ -76,11 +78,11 @@ async function loadConfig() {
     } catch {}
   }
 }
-const backendUrl = () => (store.get('backend', '') || CONFIG.backendUrl || '').trim();
+const backendUrl = () => (store.get('backend', '') || CONFIG.backendUrl || '').trim(); // URL diatur di config.json (repo)
 
 function parseApi(r) {
   let j;
-  try { j = JSON.parse(r.text); } catch { throw new Error('Server Tveis tidak merespon dengan benar. Cek URL di Setelan (harus deploy "Anyone").'); }
+  try { j = JSON.parse(r.text); } catch { throw new Error('Server Tveis tidak merespon dengan benar. Coba lagi sebentar.'); }
   if (!j.ok) {
     if (j.auth && typeof Auth !== 'undefined') Auth.expired();
     throw new Error(String(j.error || 'Gagal').replace(/^LOGIN_REQUIRED:\s*/, ''));
@@ -101,7 +103,7 @@ async function api(action, params = {}) {
 /* POST (untuk login/daftar): body JSON sebagai text/plain supaya tanpa preflight CORS */
 async function apiPost(action, body = {}) {
   const base = backendUrl();
-  if (!base) throw new Error('Server Tveis belum diatur. Buka Setelan dan isi URL Google Apps Script.');
+  if (!base) throw new Error('Server Tveis sedang tidak tersedia. Coba lagi sebentar.');
   return parseApi(await http(base, { method: 'POST', body: JSON.stringify({ action, ...body }), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }));
 }
 
@@ -427,7 +429,7 @@ async function extract(url, mode) {
   if (!IS_APP && ['tiktok', 'twitter'].includes(platform)) { try { return await local(url, mode); } catch (e) { errors.push(e.message); } }
   if (!errors.length) {
     if (platform === 'youtube') throw new Error('YouTube hanya bisa diunduh dari aplikasi Android Tveis (atau isi instance cobalt di server).');
-    throw new Error('Server Tveis belum diatur. Buka Setelan dan isi URL Google Apps Script.');
+    throw new Error('Server Tveis sedang tidak tersedia. Coba lagi sebentar.');
   }
   throw new Error([...new Set(errors)].join('\n'));
 }
@@ -447,34 +449,54 @@ $('#dlUrl').addEventListener('input', () => {
 
 const itemIcon = (t) => (t === 'audio' ? I.music : t === 'image' ? I.image : I.video);
 
-function renderMedia(r, srcUrl) {
+/* rapikan hasil: buang yang dobel (URL sama, ukuran sama, versi watermark bila ada versi bersih) */
+function normalizeItems(r) {
+  const seen = new Set(), sizes = new Set(), out = [];
+  for (const it of r.items) {
+    const key = it.url.split('?')[0] + '|' + it.type;
+    if (seen.has(it.url) || (it.type !== 'image' && seen.has(key))) continue;
+    if (it.size && it.type !== 'image' && sizes.has(it.type + it.size)) continue;
+    seen.add(it.url); seen.add(key); if (it.size) sizes.add(it.type + it.size);
+    out.push(it);
+  }
+  const vids = out.filter((i) => i.type === 'video'), auds = out.filter((i) => i.type === 'audio'), imgs = out.filter((i) => i.type === 'image');
+  const clean = vids.filter((v) => !/watermark/i.test(v.label) || /tanpa watermark/i.test(v.label));
+  const pool = clean.length ? clean : vids;
+  // video utama: yang ada suaranya & kualitas terbaik
+  const withAudio = pool.filter((v) => !/tanpa suara/i.test(v.label));
+  const main = withAudio[0] || pool[0] || null;
+  const extra = pool.filter((v) => v !== main && /tanpa suara/i.test(v.label));
+  return { main, audio: auds[0] || null, images: imgs, extra };
+}
+const qualityOf = (it) => { const m = (it.label || '').match(/(\d{3,4})p|HD|SD/i); return m ? m[0].toUpperCase() : ''; };
+
+function renderMedia(r) {
   const p = PLATFORMS[r.platform] || PLATFORMS.other;
   const st = r.stats || {};
-  const statLine = [st.views != null && `${fmtNum(st.views)} tayang`, st.likes != null && `${fmtNum(st.likes)} suka`, st.comments != null && `${fmtNum(st.comments)} komentar`].filter(Boolean).join(' · ');
-  const many = r.items.filter((i) => i.type === 'image').length > 1;
-  return `<div class="card result">
-    <div class="media-head">
-      ${r.thumb ? `<img class="thumb" src="${esc(r.thumb)}" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="thumb" style="display:grid;place-items:center">${platIcon(r.platform)}</div>`}
-      <div style="min-width:0">
-        <div class="sub" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="width:18px;height:18px;display:inline-flex">${platIcon(r.platform)}</span>${p.name}</div>
-        <h3>${esc(r.title || 'Tanpa judul')}</h3>
-        ${r.author ? `<div class="sub">${esc(r.author)}</div>` : ''}
-        ${statLine ? `<div class="sub">${statLine}</div>` : ''}
-      </div>
-    </div>
-    <div class="items">
-      ${r.items.map((it, i) => `<div class="item">
-        ${it.type === 'image' ? `<img class="prev" src="${esc(it.url)}" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ic',innerHTML:I.image}))">` : `<div class="ic">${itemIcon(it.type)}</div>`}
-        <div class="meta"><b>${esc(it.label)}</b><small>${esc(it.filename || '')}${it.size ? ' · ' + fmtSize(+it.size) : ''}</small></div>
-        <button class="btn sm" data-prev="${i}" title="Pratinjau">${I.eye}</button>
-        <button class="btn sm primary" data-dl="${i}">${I.download}</button>
-      </div>`).join('')}
-    </div>
-    ${many ? `<button class="btn block" id="dlAll">${I.photos} Unduh semua foto</button>` : ''}
-    ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
-    <div class="row" style="margin-top:10px">
-      <button class="btn sm" id="copySrc">${I.copy} Salin link</button>
-      <button class="btn sm" id="openSrc">${I.ext} Buka asli</button>
+  const stats = [st.views != null && [I.eye, fmtNum(st.views)], st.likes != null && [I.star, fmtNum(st.likes)], st.comments != null && [I.text, fmtNum(st.comments)]].filter(Boolean);
+  const n = normalizeItems(r);
+  r._n = n;
+  const wmFree = ['tiktok', 'instagram', 'twitter', 'facebook', 'threads', 'pinterest', 'reddit'].includes(r.platform);
+  const poster = r.thumb || (n.images[0] && n.images[0].url) || '';
+  let media = '';
+  if (n.main) media = `<div class="mx-media" id="mxPlay" ${poster ? `style="background-image:url('${esc(poster)}')"` : ''}><button class="mx-play" aria-label="Putar">${I.play}</button>${qualityOf(n.main) ? `<span class="mx-q">${esc(qualityOf(n.main))}</span>` : ''}</div>`;
+  else if (n.images.length) media = `<div class="mx-gallery ${n.images.length === 1 ? 'one' : ''}">${n.images.map((im, i) => `<div class="mx-img"><img src="${esc(im.url)}" referrerpolicy="no-referrer" loading="lazy" data-pv="img${i}"><button class="mx-imgdl" data-img="${i}" aria-label="Download foto ${i + 1}">${I.download}</button><span>${i + 1}</span></div>`).join('')}</div>`;
+  else if (poster) media = `<div class="mx-media still" style="background-image:url('${esc(poster)}')"></div>`;
+  const big = n.main ? { it: n.main, label: `Download video${qualityOf(n.main) ? ' ' + qualityOf(n.main) : ''}`, ic: I.video }
+    : n.images.length ? { all: true, label: n.images.length > 1 ? `Download semua foto (${n.images.length})` : 'Download foto', ic: I.photos }
+    : n.audio ? { it: n.audio, label: 'Download audio', ic: I.music } : null;
+  return `<div class="card result mx">
+    ${media}
+    <div class="mx-body">
+      <div class="mx-src"><span class="mx-plat">${platIcon(r.platform)}${esc(p.name)}</span>${wmFree && (n.main || n.images.length) ? `<span class="badge ok">${I.check}Tanpa watermark</span>` : ''}</div>
+      <h3 class="mx-title">${esc(r.title || 'Tanpa judul')}</h3>
+      ${r.author ? `<div class="mx-author">${esc(r.author)}</div>` : ''}
+      ${stats.length ? `<div class="mx-stats">${stats.map(([ic, v]) => `<span>${ic}${v}</span>`).join('')}</div>` : ''}
+      ${big ? `<button class="btn primary block mx-main" id="dlMain">${big.ic}<span>${big.label}</span>${big.it && big.it.size ? `<em>${fmtSize(+big.it.size)}</em>` : ''}</button>` : ''}
+      ${n.audio && big && big.it !== n.audio ? `<button class="btn block mx-sec" id="dlAudio">${I.music}<span>Download audio${/mp3/i.test(n.audio.filename) ? ' MP3' : ''}</span>${n.audio.size ? `<em>${fmtSize(+n.audio.size)}</em>` : ''}</button>` : ''}
+      ${n.extra.length ? `<details class="mx-more"><summary>Kualitas lain (${n.extra.length})</summary><div class="files">${n.extra.map((it, i) => `<div class="item"><div class="ic">${I.video}</div><div class="meta"><b>${esc(it.label)}</b><small>${it.size ? fmtSize(+it.size) : esc(it.filename || '')}</small></div><button class="btn sm primary" data-x="${i}">${I.download}</button></div>`).join('')}</div></details>` : ''}
+      ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+      <div class="mx-actions"><button class="btn sm" id="copySrc">${I.copy} Salin link</button><button class="btn sm" id="openSrc">${I.ext} Buka asli</button></div>
     </div>
   </div>`;
 }
@@ -484,34 +506,41 @@ function previewItem(it) {
     : it.type === 'audio' ? `<audio src="${esc(it.url)}" controls autoplay style="width:100%"></audio>`
     : `<img src="${esc(it.url)}" referrerpolicy="no-referrer" style="width:100%;border-radius:14px">`;
   openSheet(`<div class="sheet-head"><h2>${esc(it.label)}</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>${tag}
-    <button class="btn primary block" id="pvDl">${I.download} Unduh</button>`);
+    <button class="btn primary block" id="pvDl">${I.download} Download</button>`);
   $('#pvDl').onclick = () => saveUrl(it.url, it.filename, it.headers).catch((e) => toast(e.message));
 }
 
 async function runDownload(url) {
+  const lv = accessOf('download', 'free');
+  if (lv === 'member' && !Auth.user) return requireLogin('Download', () => runDownload(url));
+  if (lv === 'pro' && !Auth.isPro) return requirePro('Download', () => runDownload(url));
   url = (url || $('#dlUrl').value).trim();
   const m = url.match(/https?:\/\/\S+/); if (m) url = m[0];
   if (!/^https?:\/\//.test(url)) { toast('Masukkan link yang valid'); return; }
   $('#dlUrl').value = url;
-  const btn = $('#dlGo'); busy(btn, true, 'Mengambil…');
-  $('#dlOut').innerHTML = '<div class="skeleton"></div>';
+  const btn = $('#dlGo'); busy(btn, true, 'Memproses…');
+  $('#dlOut').innerHTML = '<div class="skeleton" style="height:320px"></div>';
   try {
     const r = await extract(url, getMode());
     if (!r.items || !r.items.length) throw new Error('Tidak ada media yang bisa diunduh');
-    $('#dlOut').innerHTML = renderMedia(r, url);
-    $$('#dlOut [data-dl]').forEach((b) => b.addEventListener('click', async () => {
-      const it = r.items[+b.dataset.dl]; busy(b, true, '');
-      try { await saveUrl(it.url, it.filename, it.headers); } catch (e) { toast(e.message); }
-      busy(b, false);
-    }));
-    $$('#dlOut [data-prev]').forEach((b) => b.addEventListener('click', () => previewItem(r.items[+b.dataset.prev])));
-    const all = $('#dlAll');
-    if (all) all.onclick = async () => { busy(all, true, 'Mengunduh…'); for (const it of r.items.filter((x) => x.type === 'image')) { try { await saveUrl(it.url, it.filename, it.headers); } catch {} await sleep(350); } busy(all, false); };
+    $('#dlOut').innerHTML = renderMedia(r);
+    hydrateIcons($('#dlOut'));
+    const n = r._n;
+    const dl = async (b, it) => { busy(b, true, 'Mengunduh…'); try { await saveUrl(it.url, it.filename, it.headers); } catch (e) { toast(e.message); } busy(b, false); };
+    const all = async (b) => { busy(b, true, 'Mengunduh…'); for (const it of n.images) { try { await saveUrl(it.url, it.filename, it.headers); } catch {} await sleep(350); } busy(b, false); };
+    const main = $('#dlMain');
+    if (main) main.onclick = () => (n.main ? dl(main, n.main) : n.images.length ? all(main) : dl(main, n.audio));
+    const au = $('#dlAudio'); if (au) au.onclick = () => dl(au, n.audio);
+    $$('#dlOut [data-x]').forEach((b) => (b.onclick = () => dl(b, n.extra[+b.dataset.x])));
+    $$('#dlOut [data-img]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); dl(b, n.images[+b.dataset.img]); }));
+    $$('#dlOut [data-pv]').forEach((im) => (im.onclick = () => previewItem(n.images[+im.dataset.pv.slice(3)])));
+    const pl = $('#mxPlay');
+    if (pl) pl.onclick = () => { pl.outerHTML = `<video class="mx-video" src="${esc(n.main.url)}" ${r.thumb ? `poster="${esc(r.thumb)}"` : ''} controls autoplay playsinline></video>`; };
     $('#copySrc').onclick = () => copyText(url);
     $('#openSrc').onclick = () => openExternal(url);
     addHistory({ url, title: r.title || url, platform: r.platform, thumb: r.thumb, t: Date.now() });
   } catch (e) {
-    $('#dlOut').innerHTML = `<div class="card result"><div class="err">${esc(e.message)}</div></div>`;
+    $('#dlOut').innerHTML = `<div class="card result"><div class="err" style="margin:0">${esc(e.message)}</div></div>`;
   }
   busy(btn, false);
 }
@@ -528,7 +557,7 @@ function renderHistory() {
   $('#hist').innerHTML = list.length ? list.map((h, i) => `<div class="item click" data-h="${i}">
       <div class="ic">${platIcon(h.platform)}</div>
       <div class="meta"><b>${esc(h.title)}</b><small>${new Date(h.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</small></div>
-    </div>`).join('') : '<div class="empty">Belum ada unduhan.</div>';
+    </div>`).join('') : '<div class="empty">Belum ada download.</div>';
   $$('#hist [data-h]').forEach((el) => el.addEventListener('click', () => { const h = list[+el.dataset.h]; $('#dlUrl').value = h.url; window.scrollTo({ top: 0, behavior: 'smooth' }); runDownload(h.url); }));
 }
 const clearHist = () => { store.set('hist', []); renderHistory(); toast('Riwayat dihapus'); };
@@ -668,7 +697,9 @@ function renderProfile(p) {
 }
 
 $('#stalkGo').addEventListener('click', async () => {
-  if (!Auth.user) { Auth.open('login', 'Lihat profil khusus member. Masuk dulu ya.'); return; }
+  const slv = accessOf('stalk', 'member');
+  if (slv === 'member' && !Auth.user) { Auth.open('login', 'Lihat profil khusus member. Masuk dulu ya.'); return; }
+  if (slv === 'pro' && !Auth.isPro) { requirePro('Lihat profil publik', () => $('#stalkGo').click()); return; }
   let u = $('#stalkUser').value.trim().replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '').replace(/^@/, '');
   if (!u) { toast('Masukkan username'); return; }
   const btn = $('#stalkGo'); busy(btn, true, 'Mencari…');
@@ -679,7 +710,7 @@ $('#stalkGo').addEventListener('click', async () => {
   if (IS_APP && local) { try { p = await local(u); } catch (e) { errs.push(e.message); } }
   if (!p && backendUrl()) { try { p = await api('stalk', { platform: stalkP, username: u }); } catch (e) { errs.push(e.message); } }
   if (!p && !IS_APP && local && ['twitter', 'github', 'tiktok'].includes(stalkP)) { try { p = await local(u); } catch (e) { errs.push(e.message); } }
-  if (!p && !errs.length) errs.push('Server Tveis belum diatur. Buka Setelan dan isi URL Google Apps Script.');
+  if (!p && !errs.length) errs.push('Server Tveis sedang tidak tersedia. Coba lagi sebentar.');
   if (p) {
     $('#stalkOut').innerHTML = renderProfile(p);
     $$('#stalkOut [data-ext]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openExternal(a.dataset.ext); }));
@@ -744,10 +775,15 @@ const Auth = {
     const sg = $('#sideGo'); if (sg) sg.onclick = () => Shop.open();
     this.renderDashboard();
     // halaman profil
-    $('#stalkForm').classList.toggle('hidden', !u);
-    $('#stalkLock').innerHTML = u ? '' : lockCard('Lihat profil khusus member', 'Masuk atau daftar gratis untuk melihat profil Instagram, TikTok, X, YouTube, GitHub, dan Reddit.', MEMBER_PERKS);
+    const slv = accessOf('stalk', 'member'), open = slv === 'free' || (slv === 'member' && u) || (slv === 'pro' && this.isPro);
+    $('#stalkForm').classList.toggle('hidden', !open);
+    $('#stalkLock').innerHTML = open ? '' : slv === 'pro' && u ? `<div class="lock-card"><div class="lk gold">${I.crown}</div><h3>Lihat profil khusus Pro</h3><p>Beli Pro lewat QRIS atau tukar kode hadiah untuk membuka fitur ini.</p><button class="btn gold block" id="stBuy" style="max-width:320px;margin:16px auto 0">${I.crown} Beli Pro</button></div>`
+      : lockCard(`Lihat profil khusus ${slv === 'pro' ? 'Pro' : 'member'}`, 'Masuk atau daftar gratis untuk melihat profil Instagram, TikTok, X, YouTube, GitHub, dan Reddit.', MEMBER_PERKS);
     bindLockCard($('#stalkLock'));
-    if (!u) $('#stalkOut').innerHTML = '';
+    const sb = $('#stBuy'); if (sb) sb.onclick = () => Shop.open();
+    $('#v-stalk .eyebrow').textContent = slv === 'free' ? 'Gratis' : slv === 'pro' ? 'Khusus Pro' : 'Khusus member';
+    if (!open) $('#stalkOut').innerHTML = '';
+    if (window.renderTools && $('#toolList')) window.renderTools();
     if (window.refreshToolBadges) window.refreshToolBadges();
     renderAnnounce();
   },
@@ -768,6 +804,7 @@ const Auth = {
           <div class="who"><b>${esc(u.name || u.username)} ${pro ? `<span class="badge pro">${I.crown}PRO</span>` : '<span class="badge">GRATIS</span>'}${u.admin ? `<span class="badge admin">${I.shield}ADMIN</span>` : ''}</b>
             <small>@${esc(u.username)}${u.created ? ' · bergabung ' + fmtDate(u.created) : ''}</small></div>
         </div>
+        ${u.emailVerified ? '' : `<div class="announce warn" style="margin-top:14px">${I.info}<p>Akunmu belum punya email. Tambahkan supaya bisa atur ulang password kalau lupa.</p><button class="btn sm" id="addMail" style="flex:none">Tambah</button></div>`}
         <div class="plan-meter">${pro ? I.crown : I.gift}<div>
           <b>${pro ? proUntilText(u) : 'Paket gratis'}</b>
           <small>${pro ? 'Semua alat Pro terbuka.' : 'Beli lewat QRIS, tukar kode hadiah, atau dapat hadiah dari admin.'}</small></div>${pro ? '' : `<button class="btn sm gold" id="buyPro">${I.crown}Beli Pro</button>`}</div>
@@ -786,6 +823,7 @@ const Auth = {
           <div class="card-h">${I.user}<b>Akun</b></div>
           <div class="files">
             <div class="item click" id="edName"><div class="ic">${I.edit}</div><div class="meta"><b>Ubah nama tampilan</b><small>${esc(u.name || u.username)}</small></div></div>
+            <div class="item click" id="edMail"><div class="ic" ${u.emailVerified ? '' : 'style="color:var(--warn)"'}>${I.megaphone}</div><div class="meta"><b>${u.emailVerified ? 'Email' : 'Tambahkan email'}</b><small>${u.emailVerified ? esc(u.emailMasked) + ' · terverifikasi' : 'Wajib supaya bisa atur ulang password'}</small></div></div>
             <div class="item click" id="edPass"><div class="ic">${I.key}</div><div class="meta"><b>Ganti password</b><small>Disarankan berkala</small></div></div>
             ${u.admin ? `<div class="item click" id="goAdmin"><div class="ic">${I.shield}</div><div class="meta"><b>Dashboard admin</b><small>Hadiahkan Pro, kode, pengumuman</small></div></div>` : ''}
             <div class="item click" id="logoutBtn"><div class="ic" style="color:var(--danger)">${I.logout}</div><div class="meta"><b>Keluar</b><small>Dari perangkat ini</small></div></div>
@@ -796,6 +834,8 @@ const Auth = {
     $('#rdForm').onsubmit = (e) => { e.preventDefault(); this.redeem($('#rdCode'), $('#rdErr'), e.submitter || $('#rdForm button')); };
     $('#edName').onclick = () => this.editName();
     $('#edPass').onclick = () => this.editPassword();
+    $('#edMail').onclick = () => this.editEmail();
+    const am = $('#addMail'); if (am) am.onclick = () => this.editEmail();
     $('#logoutBtn').onclick = () => this.logout();
     const ga = $('#goAdmin'); if (ga) ga.onclick = () => showView('v-admin');
     const bp = $('#buyPro'); if (bp) bp.onclick = () => Shop.open();
@@ -849,50 +889,109 @@ const Auth = {
       ${reason ? `<div class="note warn" style="text-align:center;margin-top:12px">${esc(reason)}</div>` : ''}
       <div class="seg auth-tabs" id="aTabs"><button data-v="login">Masuk</button><button data-v="register">Daftar</button></div>
       <form id="aForm" autocomplete="on">
-        <div id="aNameRow"><label class="lbl">Nama tampilan</label><input class="input" id="aName" maxlength="40" placeholder="Nama kamu" autocomplete="nickname"></div>
-        <label class="lbl">Username</label>
-        <input class="input" id="aUser" placeholder="contoh: affan_01" autocapitalize="off" autocomplete="username" required>
-        <label class="lbl">Password</label>
-        <div class="pw-wrap"><input class="input" id="aPass" type="password" placeholder="Minimal 6 karakter" autocomplete="current-password" required><button type="button" id="aEye" aria-label="Tampilkan password">${I.eye}</button></div>
+        <div data-m="register"><label class="lbl">Nama tampilan</label><input class="input" id="aName" maxlength="40" placeholder="Nama kamu" autocomplete="nickname"></div>
+        <div data-m="login"><label class="lbl">Username atau email</label><input class="input" id="aId" placeholder="affan_01 atau nama@gmail.com" autocapitalize="off" autocomplete="username"></div>
+        <div data-m="register"><label class="lbl">Username</label><input class="input" id="aUser" placeholder="contoh: affan_01" autocapitalize="off" autocomplete="username"></div>
+        <div data-m="register reset"><label class="lbl">Email</label>
+          <div class="input-wrap"><input class="input" id="aEmail" type="email" placeholder="nama@gmail.com" autocapitalize="off" autocomplete="email"><button type="button" class="inline-btn" id="aSend">Kirim kode</button></div>
+          <div class="note" id="aSent"></div></div>
+        <div data-m="register reset"><label class="lbl">Kode dari email</label><input class="input mono" id="aCode" inputmode="numeric" maxlength="6" placeholder="6 digit" autocomplete="one-time-code"></div>
+        <label class="lbl" id="aPassL">Password</label>
+        <div class="pw-wrap"><input class="input" id="aPass" type="password" placeholder="Minimal 6 karakter" autocomplete="current-password"><button type="button" id="aEye" aria-label="Tampilkan password">${I.eye}</button></div>
+        <div data-m="login" style="text-align:right"><button type="button" class="link-btn" id="aForgot" style="margin-top:6px">Lupa password?</button></div>
         <div class="err hidden" id="aErr"></div>
         <button class="btn primary block" id="aGo" type="submit"></button>
+        <div data-m="reset" style="text-align:center"><button type="button" class="link-btn" id="aBack">Kembali ke Masuk</button></div>
       </form>
-      <div class="auth-foot">Akun disimpan di server Tveis milikmu. Password di-hash, tidak disimpan apa adanya.</div>`);
+      <div class="auth-foot">Password di-hash di server Tveis, tidak disimpan apa adanya. Email hanya dipakai untuk kode verifikasi & atur ulang password.</div>`);
+    const err = (m) => { const e = $('#aErr'); e.textContent = m; e.classList.toggle('hidden', !m); };
     const setMode = (m) => {
       mode = m;
+      $('#aTabs').classList.toggle('hidden', m === 'reset');
       $$('#aTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
-      $('#aTitle').textContent = m === 'login' ? 'Selamat datang kembali' : 'Buat akun Tveis';
-      $('#aSub').textContent = m === 'login' ? 'Masuk untuk membuka fitur member & Pro.' : 'Gratis. Cukup username & password.';
-      $('#aNameRow').classList.toggle('hidden', m === 'login');
+      $$('#aForm [data-m]').forEach((el) => el.classList.toggle('hidden', !el.dataset.m.split(' ').includes(m)));
+      $('#aTitle').textContent = { login: 'Selamat datang kembali', register: 'Buat akun Tveis', reset: 'Atur ulang password' }[m];
+      $('#aSub').textContent = { login: 'Masuk dengan username atau email.', register: 'Gratis. Kode verifikasi dikirim ke emailmu.', reset: 'Kami kirim kode ke email akunmu.' }[m];
+      $('#aPassL').textContent = m === 'reset' ? 'Password baru' : 'Password';
       $('#aPass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
-      $('#aGo').innerHTML = m === 'login' ? `${I.login} Masuk` : `${I.star} Daftar sekarang`;
-      $('#aErr').classList.add('hidden');
+      $('#aGo').innerHTML = { login: `${I.login} Masuk`, register: `${I.star} Daftar sekarang`, reset: `${I.key} Simpan password baru` }[m];
+      err('');
     };
     segment($('#aTabs'), setMode);
     setMode(mode);
+    $('#aForgot').onclick = () => { const v = $('#aId').value.trim(); if (v.includes('@')) $('#aEmail').value = v; setMode('reset'); };
+    $('#aBack').onclick = () => setMode('login');
     $('#aEye').onclick = () => { const p = $('#aPass'); const show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('#aEye').innerHTML = show ? I.eyeOff : I.eye; };
+    let cd = null;
+    $('#aSend').onclick = async () => {
+      const email = $('#aEmail').value.trim().toLowerCase(), btn = $('#aSend');
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { err('Tulis alamat email yang benar dulu.'); return; }
+      err(''); busy(btn, true, '');
+      try {
+        const r = await apiPost('sendCode', { email, purpose: mode === 'reset' ? 'reset' : 'register' });
+        busy(btn, false);
+        $('#aSent').innerHTML = `<span class="ok">Kode dikirim ke ${esc(r.to)}.</span> Cek juga folder Spam/Promosi.`;
+        let t = 60; btn.disabled = true; clearInterval(cd);
+        cd = setInterval(() => { btn.textContent = `${--t} dtk`; if (t <= 0) { clearInterval(cd); btn.disabled = false; btn.textContent = 'Kirim ulang'; } }, 1000);
+        $('#aCode').focus();
+      } catch (e) { busy(btn, false); err(e.message); }
+    };
     $('#aForm').onsubmit = async (e) => {
       e.preventDefault();
-      const btn = $('#aGo'), err = $('#aErr');
-      err.classList.add('hidden');
-      const username = $('#aUser').value.trim().toLowerCase(), password = $('#aPass').value;
-      if (!/^[a-z0-9_.]{3,20}$/.test(username)) { err.textContent = 'Username 3–20 karakter: huruf kecil, angka, titik, atau garis bawah.'; err.classList.remove('hidden'); return; }
-      if (password.length < 6) { err.textContent = 'Password minimal 6 karakter.'; err.classList.remove('hidden'); return; }
-      busy(btn, true, mode === 'login' ? 'Masuk…' : 'Mendaftar…');
+      const btn = $('#aGo'); err('');
+      const password = $('#aPass').value, email = $('#aEmail').value.trim().toLowerCase(), code = $('#aCode').value.trim();
+      let action, body;
+      if (mode === 'login') {
+        const id = $('#aId').value.trim().toLowerCase();
+        if (!id) return err('Isi username atau email.');
+        action = 'login'; body = { username: id, password };
+      } else if (mode === 'register') {
+        const username = $('#aUser').value.trim().toLowerCase();
+        if (!/^[a-z0-9_.]{3,20}$/.test(username)) return err('Username 3–20 karakter: huruf kecil, angka, titik, atau garis bawah.');
+        if (!email) return err('Isi email lalu ketuk "Kirim kode".');
+        if (!/^\d{6}$/.test(code)) return err('Masukkan 6 digit kode dari email.');
+        action = 'register'; body = { username, password, email, code, name: $('#aName').value.trim() };
+      } else {
+        if (!email || !/^\d{6}$/.test(code)) return err('Isi email, ketuk "Kirim kode", lalu masukkan 6 digit kodenya.');
+        action = 'resetPassword'; body = { email, code, password };
+      }
+      if (password.length < 6) return err('Password minimal 6 karakter.');
+      busy(btn, true, { login: 'Masuk…', register: 'Mendaftar…', reset: 'Menyimpan…' }[mode]);
       try {
-        const d = await apiPost(mode, { username, password, name: $('#aName').value.trim() });
+        const d = await apiPost(action, body);
+        clearInterval(cd);
         this.set(d);
         busy(btn, false);
         closeSheet();
-        toast(mode === 'login' ? `Hai, ${d.user.name}!` : `Akun dibuat. Selamat datang, ${d.user.name}!`);
+        toast(mode === 'login' ? `Hai, ${d.user.name}!` : mode === 'register' ? `Akun dibuat. Selamat datang, ${d.user.name}!` : 'Password baru disimpan, kamu sudah masuk');
         const fn = this._after; this._after = null;
         if (fn) setTimeout(fn, 350);
-      } catch (ex) {
-        busy(btn, false);
-        err.textContent = ex.message; err.classList.remove('hidden');
-      }
+      } catch (ex) { busy(btn, false); err(ex.message); }
     };
-    setTimeout(() => $('#aUser') && $('#aUser').focus(), 350);
+    setTimeout(() => { const f = mode === 'login' ? $('#aId') : $('#aName'); f && f.focus(); }, 350);
+  },
+
+  editEmail() {
+    const u = this.user;
+    openSheet(`<div class="sheet-head"><h2>${u.email ? 'Ganti email' : 'Tambahkan email'}</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
+      <div class="note">Email dipakai untuk atur ulang password kalau kamu lupa. Kami kirim kode 6 digit untuk memastikan email itu milikmu.</div>
+      <form id="emF"><label class="lbl">Email</label>
+        <div class="input-wrap"><input class="input" id="emE" type="email" placeholder="nama@gmail.com" autocapitalize="off"><button type="button" class="inline-btn" id="emS">Kirim kode</button></div>
+        <div class="note" id="emN"></div>
+        <label class="lbl">Kode dari email</label><input class="input mono" id="emC" inputmode="numeric" maxlength="6" placeholder="6 digit">
+        <div class="err hidden" id="emErr"></div><button class="btn primary block" type="submit">Verifikasi email</button></form>`);
+    const err = (m) => { $('#emErr').textContent = m; $('#emErr').classList.toggle('hidden', !m); };
+    $('#emS').onclick = async () => {
+      const b = $('#emS'); busy(b, true, ''); err('');
+      try { const r = await apiPost('sendCode', { email: $('#emE').value, purpose: 'link', token: this.token }); $('#emN').innerHTML = `<span class="ok">Kode dikirim ke ${esc(r.to)}.</span> Cek juga folder Spam.`; }
+      catch (e) { err(e.message); }
+      busy(b, false);
+    };
+    $('#emF').onsubmit = async (e) => {
+      e.preventDefault(); const b = $('#emF button[type=submit]'); busy(b, true, 'Memverifikasi…'); err('');
+      try { this.setUser(await apiPost('linkEmail', { token: this.token, email: $('#emE').value, code: $('#emC').value })); closeSheet(); toast('Email terverifikasi'); }
+      catch (x) { busy(b, false); err(x.message); }
+    };
   },
 
   async logout() {
@@ -911,7 +1010,7 @@ const Auth = {
 /* pengumuman dari admin */
 async function loadInfo() {
   if (!backendUrl()) return;
-  try { store.set('info', await api('info')); renderAnnounce(); } catch {}
+  try { store.set('info', await api('info')); Auth.render(); } catch {}
 }
 function renderAnnounce() {
   const info = store.get('info', null), a = info && info.announce, el = $('#announce');
@@ -964,23 +1063,10 @@ $('#acctBtn').addEventListener('click', () => (Auth.user ? showView('v-acct') : 
 /* =========================================================
  * SETELAN
  * ========================================================= */
-$('#setBackend').value = store.get('backend', '');
-$('#setSave').addEventListener('click', () => {
-  const v = $('#setBackend').value.trim();
-  if (v && !/^https:\/\/script\.google(usercontent)?\.com\//.test(v)) toast('Biasanya URL diawali https://script.google.com/');
-  store.set('backend', v); toast('Disimpan');
-});
-$('#setTest').addEventListener('click', async () => {
-  const btn = $('#setTest'); busy(btn, true, 'Menguji…');
-  store.set('backend', $('#setBackend').value.trim());
-  try { const d = await api('ping'); $('#setStatus').innerHTML = `<span class="ok">Terhubung ✓</span> versi server ${esc(d.version)}`; }
-  catch (e) { $('#setStatus').innerHTML = `<span class="err">${esc(e.message === 'NO_BACKEND' ? 'URL server masih kosong' : e.message)}</span>`; }
-  busy(btn, false);
-});
-
 async function checkUpdate() {
   const ver = IS_APP && Native.version ? Native.version() : 'web';
-  $('#about').innerHTML = `Tveis ${esc(ver)} · ${IS_APP ? 'Android' : 'Web'} · ${(window.TOOLS || []).length} alat<br>Server: ${backendUrl() ? 'terpasang' : 'belum diatur'}`;
+  $('#about').innerHTML = `<div class="about"><span class="logo-mark">${logoSvg()}</span><div><b>Tveis${IS_APP ? ' ' + esc(ver) : ''}</b><small>${IS_APP ? 'Aplikasi Android' : 'Versi web'} · ${(window.TOOLS || []).length} alat</small></div></div>
+    <div class="kv" style="margin-top:12px"><div><span>Dibuat oleh</span><b>Affandi Ahnaf Bahtiar</b></div><div><span>Status server</span><b class="${backendUrl() ? 'ok' : 'err'}" style="margin:0">${backendUrl() ? 'Terhubung' : 'Belum siap'}</b></div></div>`;
   if (!IS_APP) return;
   try {
     const r = await httpJson(`https://api.github.com/repos/${REPO}/releases/latest`);

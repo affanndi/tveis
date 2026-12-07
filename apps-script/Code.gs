@@ -21,15 +21,17 @@
  *   ?action=shop  |  POST order / orders / orderPaid / orderCancel  |  ?action=orderStatus -> beli Pro (QRIS)
  *   'stalk' wajib token (fitur khusus member)
  *
- * ADMIN: Project Settings → Script properties → tambahkan
- *   ADMINS = username_kamu      (pisahkan dengan koma untuk beberapa admin)
+ * ADMIN: hanya akun Tveis yang memakai email OWNER_EMAIL (azzamfandy6@gmail.com)
+ *   dan sudah diverifikasi lewat kode email.
+ *   POST sendCode {email, purpose: register|reset|link} -> kirim kode 6 digit ke email
+ *   POST resetPassword {email, code, password} | POST linkEmail {token, email, code}
  *
  * Opsional (Project Settings → Script properties):
  *   COBALT_INSTANCES = https://cobalt.domainmu.com|APIKEY, https://lain.com
  *   (instance cobalt milikmu sendiri untuk YouTube, SoundCloud, Vimeo, Twitch, dll)
  */
 
-var VERSION = '2.1.0';
+var VERSION = '2.2.0';
 var CONFIG_URL = 'https://raw.githubusercontent.com/affanndi/tveis/main/config.json';
 var UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var UA_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -52,10 +54,13 @@ function handle_(p, isPost) {
     switch (p.action) {
       case 'ping': out = { ok: true, data: { name: 'tveis', version: VERSION, time: new Date().toISOString() } }; break;
       case 'info': out = { ok: true, data: publicSettings_() }; break;
-      case 'download': out = { ok: true, data: download_(p.url, p.mode || 'video') }; break;
-      case 'stalk': touch_(requireUser_(p.token)); out = { ok: true, data: stalk_(p.platform, p.username) }; break;
+      case 'download': checkAccess_('download', p.token); out = { ok: true, data: download_(p.url, p.mode || 'video') }; break;
+      case 'stalk': checkAccess_('stalk', p.token); out = { ok: true, data: stalk_(p.platform, p.username) }; break;
       case 'img': out = { ok: true, data: imgProxy_(p.url) }; break;
-      case 'register': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: register_(p.username, p.password, p.name) }; break;
+      case 'sendCode': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: sendCode_(p.email, p.purpose, p.token) }; break;
+      case 'register': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: register_(p.username, p.password, p.name, p.email, p.code) }; break;
+      case 'resetPassword': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: resetPassword_(p.email, p.code, p.password) }; break;
+      case 'linkEmail': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: linkEmail_(requireUser_(p.token), p.email, p.code) }; break;
       case 'login': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: login_(p.username, p.password) }; break;
       case 'me': out = { ok: true, data: publicUser_(touch_(requireUser_(p.token))) }; break;
       case 'logout': logout_(p.token); out = { ok: true, data: true }; break;
@@ -84,8 +89,7 @@ function handle_(p, isPost) {
  *   - member : gratis, cukup daftar
  *   - Pro    : diberikan admin (hadiah) atau lewat kode hadiah
  *   - admin  : otomatis Pro + akses dashboard admin
- * Jadikan dirimu admin: Project Settings → Script properties →
- *   ADMINS = username_kamu   (pisahkan koma untuk beberapa admin)
+ * Admin = pemilik aplikasi (OWNER_EMAIL), lihat di bawah.
  * ============================================================ */
 var TOKEN_DAYS = 30;
 
@@ -108,10 +112,9 @@ function cleanUsername_(u) {
 function getUser_(u) { var raw = props_().getProperty('user_' + u); return raw ? JSON.parse(raw) : null; }
 function saveUser_(user) { props_().setProperty('user_' + user.username, JSON.stringify(user)); }
 
-function adminList_() {
-  return String(props_().getProperty('ADMINS') || '').toLowerCase().split(',').map(function (s) { return s.trim(); }).filter(String);
-}
-function isAdmin_(user) { return !!user && (user.role === 'admin' || adminList_().indexOf(user.username) >= 0); }
+/* Dashboard admin HANYA untuk pemilik aplikasi: akun Tveis dengan email ini yang sudah diverifikasi. */
+var OWNER_EMAIL = 'azzamfandy6@gmail.com';
+function isAdmin_(user) { return !!user && user.emailVerified === true && String(user.email || '').toLowerCase() === OWNER_EMAIL; }
 
 function settings_() {
   try { return JSON.parse(props_().getProperty('tveis_settings') || '{}'); } catch (e) { return {}; }
@@ -121,7 +124,7 @@ function publicSettings_() {
   var s = settings_();
   var fl = shop_().flash;
   return { announce: s.announce || null, promoUntil: s.promoUntil && s.promoUntil > Date.now() ? s.promoUntil : 0, version: VERSION,
-    shopOn: shop_().enabled !== false, flash: flashActive_(fl) ? { label: fl.label, until: fl.until } : null };
+    shopOn: shop_().enabled !== false, flash: flashActive_(fl) ? { label: fl.label, until: fl.until } : null, access: s.access || {} };
 }
 
 /* Pro aktif? proUntil: 0 = tidak, -1 = selamanya, angka = sampai waktu itu (ms) */
@@ -138,6 +141,7 @@ function publicUser_(user) {
   var ps = proState_(user);
   return {
     username: user.username, name: user.name || user.username, created: user.created,
+    email: user.email || '', emailMasked: maskEmail_(user.email), emailVerified: !!user.emailVerified,
     role: isAdmin_(user) ? 'admin' : 'member', admin: isAdmin_(user),
     pro: ps.pro, proUntil: ps.until, proSource: ps.source,
     redeemed: (user.redeemed || []).length, settings: publicSettings_(),
@@ -151,8 +155,63 @@ function newToken_(username) {
   return token;
 }
 
-function register_(username, password, name) {
+/* ---------- email & kode verifikasi ---------- */
+function cleanEmail_(e) {
+  e = String(e || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e) || e.length > 80) throw new Error('Alamat email tidak valid');
+  return e;
+}
+/* samarkan email saat ditampilkan: azzamfandy6@gmail.com -> az*******6@gmail.com */
+function maskEmail_(e) {
+  e = String(e || ''); if (!e) return '';
+  var p = e.split('@'), n = p[0];
+  var m = n.length <= 2 ? n.charAt(0) + '*' : n.slice(0, 2) + new Array(Math.max(2, n.length - 2)).join('*') + n.slice(-1);
+  return m + '@' + p[1];
+}
+function userByEmail_(e) { var u = props_().getProperty('email_' + e); return u ? getUser_(u) : null; }
+
+var CODE_PURPOSE = { register: 'Kode daftar akun', reset: 'Kode atur ulang password', link: 'Kode verifikasi email' };
+function sendCode_(email, purpose, token) {
+  email = cleanEmail_(email);
+  if (!CODE_PURPOSE[purpose]) throw new Error('Tujuan kode tidak dikenal');
+  var cache = CacheService.getScriptCache();
+  if (cache.get('cd_' + email)) throw new Error('Tunggu 60 detik sebelum meminta kode lagi.');
+  var hour = Number(cache.get('ch_' + email) || 0);
+  if (hour >= 5) throw new Error('Terlalu sering meminta kode. Coba lagi 1 jam lagi.');
+  var exists = !!userByEmail_(email);
+  if (purpose === 'register' && exists) throw new Error('Email ini sudah terdaftar. Silakan masuk atau pakai "Lupa password".');
+  if (purpose === 'link') { requireUser_(token); if (exists) throw new Error('Email ini sudah dipakai akun lain.'); }
+  if (purpose === 'register' && settings_().closed) throw new Error('Pendaftaran akun baru sedang ditutup admin.');
+  var masked = maskEmail_(email);
+  // untuk reset: jangan bocorkan apakah email terdaftar
+  if (purpose === 'reset' && !exists) return { sent: true, to: masked };
+  var code = String(100000 + Math.floor(Math.random() * 900000));
+  cache.put('otp_' + purpose + '_' + email, JSON.stringify({ c: code, t: 0 }), 900);
+  cache.put('cd_' + email, '1', 60);
+  cache.put('ch_' + email, String(hour + 1), 3600);
+  var title = CODE_PURPOSE[purpose];
+  var html = '<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px">' +
+    '<div style="font-size:20px;font-weight:800;color:#3478ff">tveis</div>' +
+    '<p style="color:#333">' + title + ' kamu:</p>' +
+    '<div style="font-size:34px;font-weight:800;letter-spacing:8px;background:#f3f4f6;border-radius:12px;padding:14px;text-align:center">' + code + '</div>' +
+    '<p style="color:#666;font-size:13px">Berlaku 15 menit. Jangan berikan kode ini ke siapa pun, termasuk yang mengaku admin Tveis. Abaikan email ini kalau kamu tidak memintanya.</p></div>';
+  try {
+    MailApp.sendEmail({ to: email, subject: code + ' adalah ' + title.toLowerCase() + ' Tveis', htmlBody: html, body: title + ': ' + code + ' (berlaku 15 menit)', name: 'Tveis' });
+  } catch (e) { throw new Error('Gagal mengirim email. Coba lagi nanti.'); }
+  return { sent: true, to: masked };
+}
+function checkCode_(email, purpose, code) {
+  var cache = CacheService.getScriptCache(), key = 'otp_' + purpose + '_' + email;
+  var raw = cache.get(key); if (!raw) throw new Error('Kode sudah kedaluwarsa. Minta kode baru.');
+  var o = JSON.parse(raw);
+  if (o.t >= 5) { cache.remove(key); throw new Error('Terlalu banyak salah. Minta kode baru.'); }
+  if (String(code || '').trim() !== o.c) { o.t++; cache.put(key, JSON.stringify(o), 900); throw new Error('Kode salah'); }
+  cache.remove(key);
+}
+
+function register_(username, password, name, email, code) {
   var u = cleanUsername_(username);
+  email = cleanEmail_(email);
   password = String(password || '');
   if (password.length < 6) throw new Error('Password minimal 6 karakter');
   if (settings_().closed) throw new Error('Pendaftaran akun baru sedang ditutup admin.');
@@ -160,29 +219,71 @@ function register_(username, password, name) {
   lock.waitLock(10000);
   try {
     if (props_().getProperty('user_' + u)) throw new Error('Username sudah dipakai');
+    if (userByEmail_(email)) throw new Error('Email ini sudah terdaftar');
+    checkCode_(email, 'register', code);
     var salt = Utilities.getUuid();
-    var user = { username: u, name: String(name || u).slice(0, 40), salt: salt, hash: hash_(password, salt), created: new Date().toISOString(), lastSeen: Date.now(), proUntil: 0 };
+    var user = { username: u, name: String(name || u).slice(0, 40), email: email, emailVerified: true, salt: salt, hash: hash_(password, salt), created: new Date().toISOString(), lastSeen: Date.now(), proUntil: 0 };
     var s = settings_();
     if (s.welcomeDays > 0) { user.proUntil = Date.now() + s.welcomeDays * 864e5; user.proSource = 'sambutan'; }
     saveUser_(user);
+    props_().setProperty('email_' + email, u);
     return { token: newToken_(u), user: publicUser_(user) };
   } finally { lock.releaseLock(); }
 }
 
+/* masuk pakai username ATAU email */
 function login_(username, password) {
-  var u = cleanUsername_(username);
+  var id = String(username || '').trim().toLowerCase();
+  var user = id.indexOf('@') > 0 ? userByEmail_(id) : getUser_(cleanUsername_(id));
+  var key = 'try_' + (user ? user.username : id);
   var cache = CacheService.getScriptCache();
-  var tries = Number(cache.get('try_' + u) || 0);
-  if (tries >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi 10 menit lagi.');
-  var user = getUser_(u);
+  var tries = Number(cache.get(key) || 0);
+  if (tries >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi 10 menit lagi, atau pakai "Lupa password".');
   if (!user || hash_(String(password || ''), user.salt) !== user.hash) {
-    cache.put('try_' + u, String(tries + 1), 600);
-    throw new Error('Username atau password salah');
+    cache.put(key, String(tries + 1), 600);
+    throw new Error('Username/email atau password salah');
   }
   if (user.banned) throw new Error('Akun ini dinonaktifkan admin.');
-  cache.remove('try_' + u);
+  cache.remove(key);
   user.lastSeen = Date.now(); saveUser_(user);
-  return { token: newToken_(u), user: publicUser_(user) };
+  return { token: newToken_(user.username), user: publicUser_(user) };
+}
+
+function resetPassword_(email, code, password) {
+  email = cleanEmail_(email);
+  password = String(password || '');
+  if (password.length < 6) throw new Error('Password baru minimal 6 karakter');
+  checkCode_(email, 'reset', code);
+  var user = userByEmail_(email);
+  if (!user) throw new Error('Akun tidak ditemukan');
+  user.salt = Utilities.getUuid(); user.hash = hash_(password, user.salt); user.emailVerified = true;
+  saveUser_(user);
+  revokeTokens_(user.username);
+  CacheService.getScriptCache().remove('try_' + user.username);
+  return { token: newToken_(user.username), user: publicUser_(user) };
+}
+
+/* akun lama tanpa email: tambahkan & verifikasi email */
+function linkEmail_(user, email, code) {
+  email = cleanEmail_(email);
+  var other = userByEmail_(email);
+  if (other && other.username !== user.username) throw new Error('Email ini sudah dipakai akun lain.');
+  checkCode_(email, 'link', code);
+  if (user.email && user.email !== email) props_().deleteProperty('email_' + user.email);
+  user.email = email; user.emailVerified = true;
+  saveUser_(user);
+  props_().setProperty('email_' + email, user.username);
+  return publicUser_(user);
+}
+
+/* ---------- akses fitur (diatur admin): free | member | pro ---------- */
+var ACCESS_DEFAULT = { download: 'free', stalk: 'member' };
+function accessLevel_(feature) { var a = settings_().access || {}; return a[feature] || ACCESS_DEFAULT[feature] || 'free'; }
+function checkAccess_(feature, token) {
+  var lv = accessLevel_(feature);
+  if (lv === 'free') { return; }
+  var user = touch_(requireUser_(token));
+  if (lv === 'pro' && !proState_(user).pro) throw new Error('Fitur ini khusus Pro. Buka Akun untuk beli Pro atau tukar kode hadiah.');
 }
 
 function requireUser_(token) {
@@ -295,7 +396,7 @@ function allUsers_() {
 function adminRow_(u) {
   var ps = proState_(u);
   return { username: u.username, name: u.name || u.username, created: u.created, lastSeen: u.lastSeen || 0,
-    admin: isAdmin_(u), adminLocked: adminList_().indexOf(u.username) >= 0, banned: !!u.banned,
+    admin: isAdmin_(u), email: u.email || '', emailVerified: !!u.emailVerified, banned: !!u.banned,
     pro: ps.pro, proUntil: ps.until, proSource: ps.source, personalPro: Number(u.proUntil || 0) };
 }
 
@@ -339,7 +440,7 @@ function admin_(me, p) {
     case 'users': {
       var q = String(p.q || '').toLowerCase().trim(), f = String(p.filter || 'all');
       var list = allUsers_().users.map(adminRow_).filter(function (u) {
-        if (q && u.username.indexOf(q) < 0 && String(u.name).toLowerCase().indexOf(q) < 0) return false;
+        if (q && u.username.indexOf(q) < 0 && String(u.name).toLowerCase().indexOf(q) < 0 && String(u.email).indexOf(q) < 0) return false;
         if (f === 'pro') return u.pro && u.proSource !== 'promo' && !u.admin;
         if (f === 'free') return !u.pro || u.proSource === 'promo';
         if (f === 'admin') return u.admin;
@@ -368,14 +469,6 @@ function admin_(me, p) {
       log_(me.username, 'hadiah Pro massal', n + ' akun', dd + ' hari');
       return { count: n };
     }
-    case 'role': {
-      var r = target();
-      if (r.username === me.username) throw new Error('Tidak bisa mengubah peranmu sendiri');
-      if (adminList_().indexOf(r.username) >= 0) throw new Error('Admin ini diatur lewat Script property ADMINS');
-      r.role = p.role === 'admin' ? 'admin' : 'member';
-      saveUser_(r); log_(me.username, r.role === 'admin' ? 'jadikan admin' : 'cabut admin', r.username, '');
-      return adminRow_(r);
-    }
     case 'ban': {
       var b = target();
       if (b.username === me.username) throw new Error('Tidak bisa menonaktifkan akunmu sendiri');
@@ -398,6 +491,7 @@ function admin_(me, p) {
       var du = target();
       if (du.username === me.username || isAdmin_(du)) throw new Error('Akun admin tidak bisa dihapus');
       revokeTokens_(du.username);
+      if (du.email) props_().deleteProperty('email_' + du.email);
       props_().deleteProperty('user_' + du.username);
       log_(me.username, 'hapus akun', du.username, '');
       return true;
@@ -444,6 +538,12 @@ function admin_(me, p) {
       }
       if (p.welcomeDays !== undefined) s.welcomeDays = Math.max(0, Math.min(365, Number(p.welcomeDays) || 0));
       if (p.closed !== undefined) s.closed = p.closed === true || p.closed === 'true';
+      if (p.access) {
+        var acc = typeof p.access === 'string' ? JSON.parse(p.access) : p.access, clean = {};
+        Object.keys(acc).forEach(function (k) { if (/^[\w-]{1,30}$/.test(k) && ['free', 'member', 'pro'].indexOf(acc[k]) >= 0) clean[k] = acc[k]; });
+        s.access = clean;
+        log_(me.username, 'ubah akses fitur', '', Object.keys(clean).length + ' fitur');
+      }
       saveSettings_(s);
       return s;
     }
@@ -486,9 +586,9 @@ function bersihkanPesanan_() {
   return n;
 }
 
-/* Lihat semua username terdaftar (untuk mengisi ADMINS). Jalankan dari editor. */
+/* Lihat semua akun terdaftar. Jalankan dari editor. */
 function daftarAkun() {
-  allUsers_().users.forEach(function (u) { Logger.log(u.username + '  —  ' + (u.name || '') + (isAdmin_(u) ? '  [admin]' : '')); });
+  allUsers_().users.forEach(function (u) { Logger.log(u.username + '  —  ' + (u.name || '') + '  ' + (u.email || '(tanpa email)') + (isAdmin_(u) ? '  [admin]' : '')); });
 }
 
 
@@ -632,7 +732,7 @@ function cancelOrder_(user, id) {
 function notifyAdmin_(o) {
   if (shop_().notify === false) return;
   try {
-    var to = props_().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
+    var to = OWNER_EMAIL;
     if (!to) return;
     MailApp.sendEmail(to, 'Tveis: pesanan ' + o.id + ' Rp' + o.amount.toLocaleString('id-ID') + ' menunggu konfirmasi',
       '@' + o.username + ' bilang sudah membayar ' + o.planName + '.\n\nNominal yang harus masuk: Rp' + o.amount.toLocaleString('id-ID') +
@@ -1232,5 +1332,5 @@ function imgProxy_(url) {
 /* Jalankan sekali dari editor untuk memberi izin UrlFetch. */
 function tesIzin() {
   Logger.log(JSON.stringify(stalk_('github', 'affanndi')).slice(0, 300));
-  Logger.log('Email notifikasi pesanan dikirim ke: ' + Session.getEffectiveUser().getEmail() + ' (sisa kuota hari ini: ' + MailApp.getRemainingDailyQuota() + ')');
+  Logger.log('Email dikirim dari akun: ' + Session.getEffectiveUser().getEmail() + ' · notifikasi admin ke: ' + OWNER_EMAIL + ' · sisa kuota email hari ini: ' + MailApp.getRemainingDailyQuota());
 }

@@ -26,6 +26,10 @@ Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke ma
 
 ---
 
+## Keamanan & privasi (baru)
+- Cek kebocoran data email, cek link penipuan (phishing/APK undangan palsu), cek foto editan (forensik ELA), email sementara, brankas enkripsi AES-256, pesan rahasia di gambar, lacak IP & domain.
+- Juga: cek operator nomor HP, arah kiblat & kompas, kode Morse, tes mengetik, foto jadi sketsa/kartun, QR estetik + logo, pemendek link.
+
 ## 1. Pasang backend Google Apps Script
 
 1. Buka project Apps Script kamu di <https://script.google.com>.

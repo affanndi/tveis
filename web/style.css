@@ -647,3 +647,32 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 18
 .lv-cross { position: absolute; width: 46px; height: 46px; border-radius: 50%; border: 2px dashed var(--faint); }
 .lv-bubble { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffd66b 45%, #ff9f45); box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: transform .08s linear; }
 .lv-bubble.flat { background: radial-gradient(circle at 35% 35%, #fff, #6ee7b7 45%, #10b981); }
+
+/* ---------- keamanan & seru ---------- */
+.tool .new.hot { color: #ff7a45; }
+.leak { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; padding: 14px; border-radius: var(--r-md); border: 1px solid var(--line-2); }
+.leak > svg { width: 26px; height: 26px; flex: none; }
+.leak b { display: block; font-size: 15.5px; }
+.leak small { color: var(--muted); font-size: 13px; }
+.leak.ok { background: rgba(62,226,141,.1); border-color: rgba(62,226,141,.35); } .leak.ok > svg { color: var(--ok); }
+.leak.warn { background: rgba(255,198,107,.1); border-color: rgba(255,198,107,.4); } .leak.warn > svg { color: var(--warn); }
+.leak.bad { background: rgba(255,77,109,.12); border-color: rgba(255,77,109,.45); } .leak.bad > svg { color: var(--danger); }
+.breach { padding: 12px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--glass); }
+.breach .bh { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.breach small { color: var(--muted); font-size: 12px; }
+.chips-s { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.chips-s span { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--glass-3); color: var(--muted); }
+.chips-s span.hot { background: rgba(255,77,109,.16); color: var(--danger); }
+.flag { padding: 10px 12px; border-radius: var(--r-sm); font-size: 13.5px; border: 1px solid var(--line); background: var(--glass); }
+.flag.l3 { border-color: rgba(255,77,109,.45); background: rgba(255,77,109,.08); }
+.flag.l2 { border-color: rgba(255,198,107,.4); }
+.compass { position: relative; display: grid; place-items: center; padding: 14px 0; }
+.cp-dial { position: relative; width: 240px; height: 240px; border-radius: 50%; border: 2px solid var(--line-2); background: radial-gradient(circle, var(--glass-2), transparent 70%); transition: transform .15s linear; }
+.cp-dial span { position: absolute; font-weight: 800; color: var(--muted); }
+.cp-dial .n { top: 8px; left: 50%; transform: translateX(-50%); color: var(--danger); } .cp-dial .s { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.cp-dial .e { right: 10px; top: 50%; transform: translateY(-50%); } .cp-dial .w { left: 10px; top: 50%; transform: translateY(-50%); }
+.cp-qibla { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; font-size: 26px; display: grid; place-items: center; transition: transform .15s linear; }
+.cp-needle { position: absolute; top: 6px; width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 18px solid var(--accent-2); }
+.type-txt { margin: 12px 0; padding: 14px; border-radius: var(--r-md); background: var(--glass-2); border: 1px solid var(--line); font-size: 17px; line-height: 1.7; }
+.type-txt .ok { color: var(--ok); } .type-txt .no { color: var(--danger); background: rgba(255,77,109,.15); border-radius: 3px; }
+.type-txt .cur { border-bottom: 2px solid var(--accent-2); }

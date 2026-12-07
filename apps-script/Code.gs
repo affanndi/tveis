@@ -31,7 +31,7 @@
  *   (instance cobalt milikmu sendiri untuk YouTube, SoundCloud, Vimeo, Twitch, dll)
  */
 
-var VERSION = '2.3.0';
+var VERSION = '2.5.0';
 var CONFIG_URL = 'https://raw.githubusercontent.com/affanndi/tveis/main/config.json';
 var UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var UA_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -67,6 +67,9 @@ function handle_(p, isPost) {
       case 'redeem': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: redeem_(requireUser_(p.token), p.code) }; break;
       case 'profile': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: updateProfile_(requireUser_(p.token), p) }; break;
       case 'shop': out = { ok: true, data: shopPublic_() }; break;
+      case 'breach': out = { ok: true, data: breach_(p.email) }; break;
+      case 'trace': out = { ok: true, data: trace_(p.url) }; break;
+      case 'shorten': out = { ok: true, data: shorten_(p.url) }; break;
       case 'order': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: createOrder_(requireUser_(p.token), p.planId) }; break;
       case 'orders': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: myOrders_(requireUser_(p.token)) }; break;
       case 'orderStatus': out = { ok: true, data: orderStatus_(requireUser_(p.token), p.id) }; break;
@@ -1419,6 +1422,92 @@ function stalkReddit_(u) {
     extra: [{ label: 'Dibuat', value: new Date(d.created_utc * 1000).toISOString().slice(0, 10) }, { label: 'Premium', value: d.is_gold ? 'Ya' : 'Tidak' }],
     posts: []
   };
+}
+
+
+/* ============================================================
+ * ALAT KEAMANAN (dipanggil lewat server supaya tidak kena CORS)
+ * ============================================================ */
+function rateLimit_(key, max, sec) {
+  var c = CacheService.getScriptCache(), n = Number(c.get('rl_' + key) || 0);
+  if (n >= max) throw new Error('Terlalu sering. Coba lagi sebentar.');
+  c.put('rl_' + key, String(n + 1), sec);
+}
+
+/* Cek email di data bocor (XposedOrNot, gratis) */
+function breach_(email) {
+  email = cleanEmail_(email);
+  rateLimit_('br', 60, 60);
+  var cache = CacheService.getScriptCache(), ck = 'brc_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, email));
+  var hit = cache.get(ck); if (hit) return JSON.parse(hit);
+  var r = fetch_('https://api.xposedornot.com/v1/breach-analytics?email=' + encodeURIComponent(email), { headers: { 'User-Agent': 'tveis/2.5', 'Accept': 'application/json' } });
+  var out = { email: maskEmail_(email), found: false, breaches: [] };
+  if (r.code === 200) {
+    var j = {}; try { j = JSON.parse(r.text); } catch (e) {}
+    var det = (j.ExposedBreaches && j.ExposedBreaches.breaches_details) || [];
+    out.breaches = det.map(function (b) { return { name: b.breach, date: b.xposed_date, data: String(b.xposed_data || '').split(';').filter(String), domain: b.domain, industry: b.industry, records: b.xposed_records, password: b.password_risk, desc: String(b.details || '').slice(0, 300) }; });
+    out.found = out.breaches.length > 0;
+    var risk = j.BreachMetrics && j.BreachMetrics.risk && j.BreachMetrics.risk[0];
+    if (risk) out.risk = { label: risk.risk_label, score: risk.risk_score };
+  } else if (r.code !== 404) {
+    var s = fetch_('https://api.xposedornot.com/v1/check-email/' + encodeURIComponent(email), { headers: { 'User-Agent': 'tveis/2.5' } });
+    if (s.code === 200) { try { var k = JSON.parse(s.text); out.breaches = ((k.breaches && k.breaches[0]) || []).map(function (n) { return { name: n, data: [] }; }); out.found = out.breaches.length > 0; } catch (e) {} }
+    else if (s.code !== 404) throw new Error('Layanan cek kebocoran sedang sibuk. Coba lagi nanti.');
+  }
+  cache.put(ck, JSON.stringify(out), 3600);
+  return out;
+}
+
+/* Lacak ke mana sebuah link mengarah + info domain */
+function trace_(url) {
+  url = String(url || '').trim();
+  if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+  rateLimit_('tr', 60, 60);
+  var hops = [], cur = url, title = '', finalCode = 0;
+  for (var i = 0; i < 10; i++) {
+    var host = (cur.split('/')[2] || '').toLowerCase();
+    if (!host || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host)) throw new Error('Alamat tidak diizinkan');
+    var r;
+    try { r = UrlFetchApp.fetch(cur, { muteHttpExceptions: true, followRedirects: false, headers: { 'User-Agent': UA_MOBILE } }); }
+    catch (e) { hops.push({ url: cur, code: 0, note: 'Tidak bisa dibuka' }); break; }
+    var code = r.getResponseCode(), h = r.getAllHeaders(), loc = h.Location || h.location;
+    hops.push({ url: cur, code: code });
+    finalCode = code;
+    if (code >= 300 && code < 400 && loc) { cur = /^https?:/i.test(loc) ? loc : (loc.charAt(0) === '/' ? cur.split('/').slice(0, 3).join('/') + loc : cur.replace(/[^\/]*$/, '') + loc); continue; }
+    var body = '';
+    try { body = r.getContentText().slice(0, 200000); } catch (e) {}
+    title = ((body.match(/<title[^>]*>([^<]{0,200})/i) || [])[1] || '').trim();
+    var meta = body.match(/<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*url=([^"'>]+)/i) || body.match(/(?:window\.)?location(?:\.href)?\s*=\s*["'](https?:\/\/[^"']+)["']/i);
+    if (meta && i < 9) { cur = meta[1].trim(); hops[hops.length - 1].note = 'Pengalihan via halaman'; continue; }
+    var ctype = String(h['Content-Type'] || h['content-type'] || '');
+    if (/android\.package-archive/i.test(ctype) || /\.apk(\?|$)/i.test(cur)) hops[hops.length - 1].note = 'FILE APK';
+    break;
+  }
+  var finalHost = (cur.split('/')[2] || '').toLowerCase().replace(/:\d+$/, '');
+  var domain = finalHost.split('.').slice(-2).join('.');
+  if (/\.(co|ac|go|or|my|web|sch|net|biz)\.id$/.test(finalHost) || /\.(co|com|org|net)\.[a-z]{2}$/.test(finalHost)) domain = finalHost.split('.').slice(-3).join('.');
+  var age = null;
+  try {
+    var rd = UrlFetchApp.fetch('https://rdap.org/domain/' + domain, { muteHttpExceptions: true, followRedirects: true, headers: { 'Accept': 'application/rdap+json' } });
+    if (rd.getResponseCode() === 200) {
+      var j = JSON.parse(rd.getContentText()), ev = (j.events || []).filter(function (e) { return e.eventAction === 'registration'; })[0];
+      if (ev) age = { registered: ev.eventDate, days: Math.floor((Date.now() - Date.parse(ev.eventDate)) / 864e5) };
+      var reg = (j.entities || []).filter(function (e) { return (e.roles || []).indexOf('registrar') >= 0; })[0];
+      if (reg && reg.vcardArray) { var fn = (reg.vcardArray[1] || []).filter(function (x) { return x[0] === 'fn'; })[0]; if (fn) (age = age || {}).registrar = fn[3]; }
+    }
+  } catch (e) {}
+  return { start: url, final: cur, hops: hops, title: title, code: finalCode, domain: domain, host: finalHost, age: age };
+}
+
+/* Pemendek link (is.gd) */
+function shorten_(url) {
+  url = String(url || '').trim();
+  if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(url)) throw new Error('Link tidak valid');
+  rateLimit_('sh', 30, 60);
+  var r = fetch_('https://is.gd/create.php?format=json&url=' + encodeURIComponent(url));
+  var j = {}; try { j = JSON.parse(r.text); } catch (e) {}
+  if (!j.shorturl) throw new Error(j.errormessage || 'Gagal memendekkan link');
+  return { short: j.shorturl };
 }
 
 /* ============================================================

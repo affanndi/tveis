@@ -1183,9 +1183,23 @@ function toolBase64() {
 /* =========================================================
  * Daftar alat + pencarian
  * ========================================================= */
-const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['work', 'Kerja & dokumen'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['calc', 'Hitung & keuangan'], ['daily', 'Sehari-hari'], ['device', 'Perangkat & internet'], ['etc', 'Teks & lainnya']];
+const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['work', 'Kerja & dokumen'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['safe', 'Keamanan & privasi'], ['calc', 'Hitung & keuangan'], ['daily', 'Sehari-hari'], ['device', 'Perangkat & internet'], ['etc', 'Teks & lainnya']];
 /* lv = akses bawaan (free | member | pro); admin bisa mengubahnya di Dashboard → Fitur */
 const TOOLS = [
+  { id: 'breach', g: 'safe', n: 'Cek kebocoran data email', d: 'Apakah emailmu bocor di Tokopedia, Canva, dll?', i: 'shield', c: '#dc2626', nw: true, hot: true, k: 'bocor data breach email hack', f: toolBreach },
+  { id: 'scamlink', g: 'safe', n: 'Cek link penipuan', d: 'Deteksi link phishing & APK undangan palsu', i: 'link', c: '#b91c1c', nw: true, hot: true, k: 'penipuan phishing apk undangan link aman', f: toolScamLink },
+  { id: 'forensic', g: 'safe', n: 'Cek foto editan', d: 'Forensik bukti transfer/KTP palsu (ELA)', i: 'search', c: '#7c2d12', nw: true, hot: true, k: 'foto editan palsu bukti transfer forensik', f: toolForensic },
+  { id: 'tempmail', g: 'safe', n: 'Email sementara', d: 'Email sekali pakai, anti spam', i: 'megaphone', c: '#0f766e', nw: true, hot: true, k: 'temp mail email sementara spam', f: toolTempMail },
+  { id: 'vault', g: 'safe', n: 'Brankas enkripsi', d: 'Kunci teks & file dengan password AES-256', i: 'lock', c: '#1e293b', nw: true, k: 'enkripsi rahasia kunci file', f: toolVault },
+  { id: 'stego', g: 'safe', n: 'Pesan rahasia di gambar', d: 'Sembunyikan teks di dalam foto', i: 'eyeOff', c: '#4c1d95', nw: true, hot: true, k: 'steganografi rahasia pesan tersembunyi', f: toolStego },
+  { id: 'iplookup', g: 'safe', n: 'Lacak IP & domain', d: 'Lokasi, provider & ASN sebuah IP/situs', i: 'search', c: '#0e7490', nw: true, k: 'ip lacak lokasi domain dns', f: toolIpLookup },
+  { id: 'operator', g: 'daily', n: 'Cek operator nomor HP', d: 'Telkomsel, Indosat, XL, Tri, Smartfren…', i: 'hash', c: '#e4002b', nw: true, k: 'operator nomor hp provider', f: toolOperator },
+  { id: 'qibla', g: 'daily', n: 'Arah kiblat & kompas', d: 'Kompas live + arah Ka\'bah dari kotamu', i: 'gauge', c: '#047857', nw: true, hot: true, k: 'kiblat kompas arah sholat', f: toolQibla },
+  { id: 'morse', g: 'daily', n: 'Kode Morse', d: 'Teks ⇄ morse + bunyi & kedip layar', i: 'wave', c: '#374151', nw: true, k: 'morse sos pramuka', f: toolMorse },
+  { id: 'typing', g: 'edu', n: 'Tes kecepatan mengetik', d: 'Ukur kata/menit & akurasi', i: 'text', c: '#2563eb', nw: true, k: 'mengetik typing wpm', f: toolTyping },
+  { id: 'sketch', g: 'img', n: 'Foto jadi sketsa / kartun', d: 'Efek pensil, kartun & komik', i: 'edit', c: '#9333ea', nw: true, hot: true, k: 'sketsa kartun komik efek', f: toolSketch },
+  { id: 'qrpro', g: 'biz', n: 'QR estetik + logo', d: 'QR bergradasi, titik bulat & logo usaha', i: 'qr', c: '#6d28d9', nw: true, k: 'qr logo estetik desain', f: toolQrPro },
+  { id: 'shorten', g: 'biz', n: 'Pemendek link', d: 'Link panjang jadi pendek + QR', i: 'link', c: '#0891b2', nw: true, k: 'shortlink pendek link bitly', f: toolShorten },
   { id: 'handwriting', g: 'edu', n: 'Teks jadi tulisan tangan', d: 'Ketikan jadi seperti tulisan di kertas', i: 'edit', c: '#1b2a8a', nw: true, k: 'tulisan tangan handwriting tugas', f: toolHandwriting },
   { id: 'translate', g: 'edu', n: 'Terjemahan cepat', d: 'Inggris, Arab, Jepang, Korea, Jawa, Sunda…', i: 'swap', c: '#0369a1', nw: true, k: 'translate terjemah bahasa', f: toolTranslate },
   { id: 'summary', g: 'edu', n: 'Ringkas teks', d: 'Ambil inti bacaan panjang + kata kunci', i: 'text', c: '#7e22ce', nw: true, k: 'ringkas rangkum summary', f: toolSummarize },
@@ -1202,7 +1216,7 @@ const TOOLS = [
   { id: 'split', g: 'calc', n: 'Patungan / split bill', d: 'Bagi tagihan + pajak & service adil', i: 'users', c: '#16a34a', nw: true, k: 'patungan split bill bayar bareng', f: toolSplitBill },
   { id: 'hijri', g: 'daily', n: 'Kalender Hijriah', d: 'Konversi Masehi ⇄ Hijriah', i: 'timer', c: '#065f46', nw: true, k: 'hijriah ramadan islam', f: toolHijri },
   { id: 'weton', g: 'daily', n: 'Weton & pasaran Jawa', d: 'Hari pasaran, neptu & kecocokan', i: 'star', c: '#92400e', nw: true, k: 'weton jawa neptu pasaran', f: toolWeton },
-  { id: 'pwned', g: 'device', n: 'Cek password bocor', d: 'Apakah passwordmu ada di data bocor?', i: 'shield', c: '#b91c1c', nw: true, k: 'password bocor keamanan hack', f: toolPwned },
+  { id: 'pwned', g: 'safe', n: 'Cek password bocor', d: 'Apakah passwordmu ada di data bocor?', i: 'shield', c: '#b91c1c', nw: true, k: 'password bocor keamanan hack', f: toolPwned },
   { id: 'level', g: 'device', n: 'Waterpass digital', d: 'Cek rata/miring pakai sensor HP', i: 'gauge', c: '#0284c7', nw: true, k: 'waterpass level miring rata', f: toolWaterpass },
   { id: 'ocr', g: 'edu', n: 'Foto ke teks (OCR)', d: 'Salin tulisan dari foto buku & catatan', i: 'scan', c: '#5b6cff', lv: 'member', nw: true, k: 'ocr scan tulisan catatan', f: toolOcr },
   { id: 'scan', g: 'edu', n: 'Scan dokumen', d: 'Foto tugas jadi PDF rapi & terang', i: 'file', c: '#0ea5a4', nw: true, k: 'scanner camscanner tugas pdf', f: toolScanDoc },
@@ -1289,7 +1303,7 @@ function runTool(t) {
 let toolCat = 'all';
 function renderTools() {
   const q = $('#toolQ').value.trim().toLowerCase();
-  const match = (t) => (toolCat === 'all' || toolCat === t.g || (toolCat === 'pro' && toolLevel(t) === 'pro') || (toolCat === 'new' && t.nw)) &&
+  const match = (t) => (toolCat === 'all' || toolCat === t.g || (toolCat === 'pro' && toolLevel(t) === 'pro') || (toolCat === 'new' && t.nw) || (toolCat === 'hot' && t.hot)) &&
     (!q || (t.n + ' ' + t.d + ' ' + (t.k || '')).toLowerCase().includes(q));
   let html = '', any = false;
   for (const [g, label] of TOOL_CATS) {
@@ -1297,7 +1311,7 @@ function renderTools() {
     if (!list.length) continue; any = true;
     html += `<div class="section-title">${label}</div><div class="tools">${list.map((t) => `<button class="tool" data-t="${TOOLS.indexOf(t)}">
       <div class="ti" style="--c:${t.c}">${I[t.i]}</div><b>${esc(t.n)}</b><small>${esc(t.d)}</small>
-      ${toolLevel(t) === 'pro' ? '<span class="pro-badge"></span>' : toolLevel(t) === 'member' ? '<span class="mem-badge">MEMBER</span>' : t.nw ? '<span class="new">BARU</span>' : ''}</button>`).join('')}</div>`;
+      ${toolLevel(t) === 'pro' ? '<span class="pro-badge"></span>' : toolLevel(t) === 'member' ? '<span class="mem-badge">MEMBER</span>' : t.hot ? '<span class="new hot">🔥 GOKIL</span>' : t.nw ? '<span class="new">BARU</span>' : ''}</button>`).join('')}</div>`;
   }
   $('#toolList').innerHTML = html;
   $('#toolEmpty').classList.toggle('hidden', any);
@@ -1310,7 +1324,7 @@ function refreshToolBadges() {
 }
 window.refreshToolBadges = refreshToolBadges;
 
-$('#toolCats').innerHTML = [['all', 'Semua'], ...TOOL_CATS, ['pro', 'Pro'], ['new', 'Baru']].map(([v, l]) => `<button data-c="${v}" class="${v === 'all' ? 'on' : ''}">${l}</button>`).join('');
+$('#toolCats').innerHTML = [['all', 'Semua'], ['hot', '🔥 Gokil'], ...TOOL_CATS, ['pro', 'Pro'], ['new', 'Baru']].map(([v, l]) => `<button data-c="${v}" class="${v === 'all' ? 'on' : ''}">${l}</button>`).join('');
 $$('#toolCats button').forEach((b) => (b.onclick = () => { toolCat = b.dataset.c; $$('#toolCats button').forEach((x) => x.classList.toggle('on', x === b)); renderTools(); }));
 $('#toolQ').addEventListener('input', renderTools);
 renderTools();

@@ -641,3 +641,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 18
 .prayer b { font-size: 17px; }
 .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
 .groups .card { padding: 12px; margin: 0 !important; }
+
+.level { display: grid; place-items: center; padding: 18px 0 6px; }
+.lv-ring { position: relative; width: 220px; height: 220px; border-radius: 50%; border: 2px solid var(--line-2); background: radial-gradient(circle, rgba(47,217,203,.12), transparent 70%); display: grid; place-items: center; }
+.lv-cross { position: absolute; width: 46px; height: 46px; border-radius: 50%; border: 2px dashed var(--faint); }
+.lv-bubble { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffd66b 45%, #ff9f45); box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: transform .08s linear; }
+.lv-bubble.flat { background: radial-gradient(circle at 35% 35%, #fff, #6ee7b7 45%, #10b981); }

@@ -1183,9 +1183,27 @@ function toolBase64() {
 /* =========================================================
  * Daftar alat + pencarian
  * ========================================================= */
-const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['calc', 'Hitung & keuangan'], ['daily', 'Sehari-hari'], ['device', 'Perangkat & internet'], ['etc', 'Teks & lainnya']];
+const TOOL_CATS = [['edu', 'Pelajar & mahasiswa'], ['work', 'Kerja & dokumen'], ['biz', 'UMKM & usaha'], ['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['calc', 'Hitung & keuangan'], ['daily', 'Sehari-hari'], ['device', 'Perangkat & internet'], ['etc', 'Teks & lainnya']];
 /* lv = akses bawaan (free | member | pro); admin bisa mengubahnya di Dashboard → Fitur */
 const TOOLS = [
+  { id: 'handwriting', g: 'edu', n: 'Teks jadi tulisan tangan', d: 'Ketikan jadi seperti tulisan di kertas', i: 'edit', c: '#1b2a8a', nw: true, k: 'tulisan tangan handwriting tugas', f: toolHandwriting },
+  { id: 'translate', g: 'edu', n: 'Terjemahan cepat', d: 'Inggris, Arab, Jepang, Korea, Jawa, Sunda…', i: 'swap', c: '#0369a1', nw: true, k: 'translate terjemah bahasa', f: toolTranslate },
+  { id: 'summary', g: 'edu', n: 'Ringkas teks', d: 'Ambil inti bacaan panjang + kata kunci', i: 'text', c: '#7e22ce', nw: true, k: 'ringkas rangkum summary', f: toolSummarize },
+  { id: 'letter', g: 'work', n: 'Template surat', d: 'Izin sekolah/kerja, lamaran, resign, permohonan', i: 'file', c: '#9a3412', nw: true, k: 'surat izin lamaran resign', f: toolLetter },
+  { id: 'cv', g: 'work', n: 'Buat CV (ATS)', d: 'CV rapi PDF yang lolos sistem rekrutmen', i: 'user', c: '#1d4ed8', nw: true, k: 'cv resume riwayat hidup lamaran', f: toolCv },
+  { id: 'vcard', g: 'work', n: 'Kartu nama QR', d: 'Scan langsung simpan kontak', i: 'qr', c: '#0d9488', nw: true, k: 'kartu nama vcard kontak', f: toolVcard },
+  { id: 'targetsize', g: 'img', n: 'Kompres ke ukuran pas (KB)', d: 'Pas di bawah 100/200/500 KB untuk upload', i: 'shrink', c: '#ea580c', nw: true, k: 'kompres kb cpns snbt upload maks', f: toolTargetSize },
+  { id: 'inpaint', g: 'img', n: 'Hapus objek dari foto', d: 'Coret tulisan/noda/objek kecil lalu hilang', i: 'sparkle', c: '#be185d', nw: true, k: 'hapus objek watermark coretan', f: toolInpaint },
+  { id: 'photoloc', g: 'img', n: 'Lokasi & info foto', d: 'Lihat GPS, kamera & waktu foto diambil', i: 'search', c: '#155e75', nw: true, k: 'exif lokasi gps foto', f: toolPhotoLocation },
+  { id: 'screenrec', g: 'vid', n: 'Rekam layar', d: 'Rekam layar komputer + suara', i: 'video', c: '#b91c1c', nw: true, k: 'screen recorder rekam layar', f: toolScreenRec },
+  { id: 'voicerec', g: 'vid', n: 'Rekam suara', d: 'Rekam kuliah/wawancara, simpan MP3', i: 'mic', c: '#0f766e', nw: true, k: 'rekam suara recorder audio', f: toolVoiceRec },
+  { id: 'listrik', g: 'calc', n: 'Hitung tagihan listrik', d: 'Perkiraan kWh & tagihan PLN per bulan', i: 'gauge', c: '#facc15', nw: true, k: 'listrik pln token kwh', f: toolElectric },
+  { id: 'bensin', g: 'calc', n: 'Biaya bensin perjalanan', d: 'Liter, biaya, tol & bagi per orang', i: 'gauge', c: '#dc2626', nw: true, k: 'bensin bbm mudik perjalanan', f: toolFuel },
+  { id: 'split', g: 'calc', n: 'Patungan / split bill', d: 'Bagi tagihan + pajak & service adil', i: 'users', c: '#16a34a', nw: true, k: 'patungan split bill bayar bareng', f: toolSplitBill },
+  { id: 'hijri', g: 'daily', n: 'Kalender Hijriah', d: 'Konversi Masehi ⇄ Hijriah', i: 'timer', c: '#065f46', nw: true, k: 'hijriah ramadan islam', f: toolHijri },
+  { id: 'weton', g: 'daily', n: 'Weton & pasaran Jawa', d: 'Hari pasaran, neptu & kecocokan', i: 'star', c: '#92400e', nw: true, k: 'weton jawa neptu pasaran', f: toolWeton },
+  { id: 'pwned', g: 'device', n: 'Cek password bocor', d: 'Apakah passwordmu ada di data bocor?', i: 'shield', c: '#b91c1c', nw: true, k: 'password bocor keamanan hack', f: toolPwned },
+  { id: 'level', g: 'device', n: 'Waterpass digital', d: 'Cek rata/miring pakai sensor HP', i: 'gauge', c: '#0284c7', nw: true, k: 'waterpass level miring rata', f: toolWaterpass },
   { id: 'ocr', g: 'edu', n: 'Foto ke teks (OCR)', d: 'Salin tulisan dari foto buku & catatan', i: 'scan', c: '#5b6cff', lv: 'member', nw: true, k: 'ocr scan tulisan catatan', f: toolOcr },
   { id: 'scan', g: 'edu', n: 'Scan dokumen', d: 'Foto tugas jadi PDF rapi & terang', i: 'file', c: '#0ea5a4', nw: true, k: 'scanner camscanner tugas pdf', f: toolScanDoc },
   { id: 'ipk', g: 'edu', n: 'Kalkulator IPK', d: 'Hitung IPS & IPK dari SKS dan nilai', i: 'chart', c: '#7b4dff', nw: true, k: 'gpa ips nilai kuliah', f: toolIpk },

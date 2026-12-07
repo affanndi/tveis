@@ -11,4 +11,5 @@ get $CDN/jspdf/2.5.1/jspdf.umd.min.js jspdf.umd.min.js
 get $CDN/pdf-lib/1.17.1/pdf-lib.min.js pdf-lib.min.js
 get $CDN/lamejs/1.2.1/lame.min.js lame.min.js
 get $CDN/qrcodejs/1.0.0/qrcode.min.js qrcode.min.js
+get https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js jsQR.js
 cp config.json web/config.json

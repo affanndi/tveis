@@ -10,7 +10,8 @@ const LIBS = {
   jspdf: { files: ['jspdf.umd.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/', test: () => window.jspdf },
   pdflib: { files: ['pdf-lib.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/', test: () => window.PDFLib },
   lame: { files: ['lame.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/', test: () => window.lamejs },
-  qrcode: { files: ['qrcode.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/', test: () => window.QRCode }
+  qrcode: { files: ['qrcode.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/', test: () => window.QRCode },
+  jsqr: { files: ['jsQR.js'], cdn: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/', test: () => window.jsQR }
 };
 const _libP = {};
 function loadScript(src) {
@@ -30,7 +31,11 @@ function loadLib(name) {
 }
 
 /* ---------- komponen umum ---------- */
-const head = (t) => `<div class="sheet-head"><h2>${t}</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>`;
+let _curTool = null;
+const head = (t) => {
+  const tl = _curTool && _curTool.n === t ? _curTool : null;
+  return `<div class="sheet-head">${tl ? `<div class="ti" style="--c:${tl.c}">${I[tl.i]}</div>` : ''}<h2>${t}</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>`;
+};
 const dropZone = (accept, multiple, text) => `<label class="drop" id="drop">${I.upload}<b>${text}</b><div class="note">${multiple ? 'Bisa pilih beberapa file' : 'Pilih satu file'}</div><input type="file" id="fileIn" accept="${accept}" ${multiple ? 'multiple' : ''}></label>`;
 function bindDrop(onFiles) {
   const d = $('#drop'), inp = $('#fileIn');
@@ -401,7 +406,7 @@ function makeRenderer(canvas, sharp, color) {
   };
 }
 
-async function transcodeVideo(file, { height, bitrate, sharp = 0, color = false, fps = 30, upscale = false }, onProg, signal) {
+async function transcodeVideo(file, { height, bitrate, sharp = 0, color = false, fps = 30, upscale = false, start = 0, end = 0, mute = false }, onProg, signal) {
   const mime = pickRecorderMime();
   if (!mime) throw new Error('Perangkat/browser ini tidak mendukung perekaman video (MediaRecorder).');
   const v = document.createElement('video');
@@ -418,7 +423,8 @@ async function transcodeVideo(file, { height, bitrate, sharp = 0, color = false,
   const draw = makeRenderer(canvas, sharp, color);
   const stream = canvas.captureStream(fps);
   let actx = null;
-  try {
+  if (mute) v.muted = true;
+  else try {
     actx = new (window.AudioContext || window.webkitAudioContext)();
     const srcNode = actx.createMediaElementSource(v);
     const dest = actx.createMediaStreamDestination();
@@ -426,6 +432,10 @@ async function transcodeVideo(file, { height, bitrate, sharp = 0, color = false,
     dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     await actx.resume();
   } catch { v.muted = true; }
+  if (start > 0) { v.currentTime = start; await new Promise((r) => (v.onseeked = r)); }
+  const stopAt = end > start ? end : 0;
+  const span = (stopAt || v.duration || 1) - start;
+  if (!bitrate) bitrate = Math.round(Math.max(1.2e6, Math.min(8e6, tw * th * fps * 0.12)));
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate, audioBitsPerSecond: 128000 });
   const chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -436,7 +446,8 @@ async function transcodeVideo(file, { height, bitrate, sharp = 0, color = false,
     if (stopped) return;
     if (signal && signal.aborted) { v.pause(); stop(); return; }
     draw(v);
-    onProg && onProg(v.currentTime / (v.duration || 1));
+    onProg && onProg(Math.max(0, (v.currentTime - start) / span));
+    if (stopAt && v.currentTime >= stopAt) { v.pause(); setTimeout(stop, 60); return; }
     if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(loop); else requestAnimationFrame(loop);
   };
   v.onended = () => { draw(v); setTimeout(stop, 150); };
@@ -448,7 +459,7 @@ async function transcodeVideo(file, { height, bitrate, sharp = 0, color = false,
   if (actx) actx.close().catch(() => {});
   if (signal && signal.aborted) throw new Error('Dibatalkan');
   const blob = new Blob(chunks, { type: mime.split(';')[0] });
-  return { blob, ext: mime.startsWith('video/mp4') ? 'mp4' : 'webm', w: tw, h: th, srcW: sw, srcH: shh, duration: v.duration };
+  return { blob, ext: mime.startsWith('video/mp4') ? 'mp4' : 'webm', w: tw, h: th, srcW: sw, srcH: shh, duration: span };
 }
 
 function videoTool(kind) {
@@ -508,23 +519,8 @@ function toolToMp3() {
   bindDrop(async ([f]) => {
     $('#out').innerHTML = '<div class="note">Membaca audio…</div>'; setProg(0.02);
     try {
-      await loadLib('lame');
-      const actx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 44100, 44100);
-      const buf = await actx.decodeAudioData(await f.arrayBuffer());
-      const ch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate;
-      const enc = new lamejs.Mp3Encoder(ch, sr, +getKb());
-      const L = buf.getChannelData(0), R = ch > 1 ? buf.getChannelData(1) : null;
-      const toI16 = (a, s, e) => { const o = new Int16Array(e - s); for (let i = s; i < e; i++) { const x = Math.max(-1, Math.min(1, a[i])); o[i - s] = x < 0 ? x * 0x8000 : x * 0x7fff; } return o; };
-      const parts = [], block = 1152 * 40;
-      for (let i = 0; i < L.length; i += block) {
-        const e = Math.min(L.length, i + block);
-        const mp3 = R ? enc.encodeBuffer(toI16(L, i, e), toI16(R, i, e)) : enc.encodeBuffer(toI16(L, i, e));
-        if (mp3.length) parts.push(new Uint8Array(mp3));
-        if ((i / block) % 20 === 0) { setProg(i / L.length); await sleep(0); }
-      }
-      const end = enc.flush(); if (end.length) parts.push(new Uint8Array(end));
-      setProg(1);
-      const blob = new Blob(parts, { type: 'audio/mpeg' });
+      const buf = await decodeAudioFile(f);
+      const blob = await encodeMp3(buf, { kbps: +getKb() });
       const outs = [{ name: baseName(f.name) + '.mp3', blob, before: f.size }];
       $('#out').innerHTML = `<audio controls src="${URL.createObjectURL(blob)}" style="width:100%;margin-top:10px"></audio>${resultRow(outs[0].name, 0, blob, 0)}`;
       bindSaves(outs);
@@ -605,28 +601,648 @@ function toolExif() {
 }
 
 /* =========================================================
- * Daftar alat
+ * Pembantu audio (dipakai MP3 & potong audio)
  * ========================================================= */
-const TOOLS = [
-  { g: 'img', n: 'Kompres gambar', d: 'Perkecil ukuran foto tanpa terlihat beda', i: 'shrink', c: '#7c5cff', f: toolImgCompress },
-  { g: 'img', n: 'HD-kan gambar', d: 'Perbesar 2–4× & pertajam foto buram', i: 'sparkle', c: '#f0508c', pro: true, f: toolImgHD },
-  { g: 'img', n: 'Ubah format & ukuran', d: 'JPG, PNG, WEBP, resize, persegi', i: 'resize', c: '#3d8bff', f: toolImgConvert },
-  { g: 'img', n: 'Hapus metadata', d: 'Cek & buang lokasi GPS dari foto', i: 'lock', c: '#2ab37a', f: toolExif },
-  { g: 'vid', n: 'Kompres video', d: 'Kecilkan video untuk WA/upload', i: 'shrink', c: '#ff8a3d', f: () => videoTool('compress') },
-  { g: 'vid', n: 'HD-kan video', d: 'Naikkan ke 1080p/2K + pertajam', i: 'sparkle', c: '#e0457b', pro: true, f: () => videoTool('hd') },
-  { g: 'vid', n: 'Video ke MP3', d: 'Ambil audio dari video', i: 'music', c: '#20b5c4', pro: true, f: toolToMp3 },
-  { g: 'vid', n: 'Thumbnail YouTube', d: 'Unduh gambar sampul resolusi penuh', i: 'yt', c: '#e62117', f: toolYtThumb },
-  { g: 'pdf', n: 'Kompres PDF', d: 'Perkecil PDF untuk dikirim', i: 'shrink', c: '#e64545', f: toolPdfCompress },
-  { g: 'pdf', n: 'Gabung PDF', d: 'Satukan beberapa PDF', i: 'merge', c: '#a052ff', pro: true, f: toolPdfMerge },
-  { g: 'pdf', n: 'Gambar ke PDF', d: 'Foto / scan jadi satu PDF', i: 'file', c: '#3d8bff', f: toolImgPdf },
-  { g: 'etc', n: 'Buat QR code', d: 'Dari link atau teks apa pun', i: 'qr', c: '#444c5e', f: toolQr }
-];
-TOOLS.forEach((t) => {
-  const b = document.createElement('button');
-  b.className = 'tool';
-  b.innerHTML = `<div class="ti" style="background:${t.c};color:${t.c}">${I[t.i]}</div><b>${t.n}</b><small>${t.d}</small>${t.pro ? '<span class="pro-badge"></span>' : ''}`;
-  b.onclick = t.pro ? () => requireLogin(t.n, t.f) : t.f;
-  $(`.tools[data-group="${t.g}"]`).appendChild(b);
-});
+async function decodeAudioFile(f) {
+  const actx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 44100, 44100);
+  return actx.decodeAudioData(await f.arrayBuffer());
+}
+async function encodeMp3(buf, { kbps = 192, start = 0, end = 0, fadeIn = 0, fadeOut = 0 } = {}) {
+  await loadLib('lame');
+  const ch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate;
+  const s0 = Math.max(0, Math.floor(start * sr)), s1 = Math.min(buf.length, end > start ? Math.floor(end * sr) : buf.length);
+  const fi = Math.floor(fadeIn * sr), fo = Math.floor(fadeOut * sr), n = s1 - s0;
+  const gain = (i) => { const k = i - s0; let g = 1; if (fi && k < fi) g = k / fi; if (fo && n - k < fo) g = Math.min(g, (n - k) / fo); return g; };
+  const enc = new lamejs.Mp3Encoder(ch, sr, kbps);
+  const L = buf.getChannelData(0), R = ch > 1 ? buf.getChannelData(1) : null;
+  const toI16 = (a, s, e) => { const o = new Int16Array(e - s); for (let i = s; i < e; i++) { const x = Math.max(-1, Math.min(1, a[i] * gain(i))); o[i - s] = x < 0 ? x * 0x8000 : x * 0x7fff; } return o; };
+  const parts = [], block = 1152 * 40;
+  for (let i = s0, k = 0; i < s1; i += block, k++) {
+    const e = Math.min(s1, i + block);
+    const mp3 = R ? enc.encodeBuffer(toI16(L, i, e), toI16(R, i, e)) : enc.encodeBuffer(toI16(L, i, e));
+    if (mp3.length) parts.push(new Uint8Array(mp3));
+    if (k % 20 === 0) { setProg((i - s0) / n); await sleep(0); }
+  }
+  const fl = enc.flush(); if (fl.length) parts.push(new Uint8Array(fl));
+  setProg(1);
+  return new Blob(parts, { type: 'audio/mpeg' });
+}
+const fmtTime = (t) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, '0')}`; };
+const parseTime = (v) => { v = String(v).trim().replace(',', '.'); if (v.includes(':')) { const [m, s] = v.split(':'); return (+m || 0) * 60 + (+s || 0); } return +v || 0; };
 
+/* =========================================================
+ * 13. Potong & putar gambar
+ * ========================================================= */
+function toolImgCrop() {
+  openSheet(`${head('Potong & putar gambar')}
+    ${dropZone('image/*', false, 'Pilih gambar')}
+    <div id="ed" class="hidden">
+      <div class="seg" id="ar" style="margin-top:12px"><button data-v="0" class="on">Bebas</button><button data-v="1">1:1</button><button data-v="0.8">4:5</button><button data-v="1.7778">16:9</button><button data-v="0.5625">9:16</button></div>
+      <div class="stage fit" id="stg"><canvas id="cv"></canvas><div class="crop-box" id="cb"><i></i></div></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn sm" id="rl">${I.rotate} Putar kiri</button><button class="btn sm" id="rr">${I.rotate} Putar kanan</button>
+        <button class="btn sm" id="fh">${I.flip} Cermin ↔</button><button class="btn sm" id="fv">${I.flip} Cermin ↕</button>
+      </div>
+      <div class="row"><div><label class="lbl">Simpan sebagai</label><select class="input" id="fmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp">WEBP</option></select></div></div>
+      <div class="note" id="dim"></div>
+      <button class="btn primary block" id="go">${I.crop} Potong &amp; simpan</button>
+    </div>`);
+  let img, name, rot = 0, fx = 1, fy = 1, src, box = { x: 0, y: 0, w: 1, h: 1 }, ar = 0;
+  const getAr = segment($('#ar'), (v) => { ar = +v; fitBox(); });
+  const render = () => {
+    const sw = rot % 180 ? img.naturalHeight : img.naturalWidth, sh = rot % 180 ? img.naturalWidth : img.naturalHeight;
+    src = document.createElement('canvas'); src.width = sw; src.height = sh;
+    const x = src.getContext('2d'); x.translate(sw / 2, sh / 2); x.rotate(rot * Math.PI / 180); x.scale(fx, fy);
+    x.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    const cv = $('#cv'), s = Math.min(1, 1400 / Math.max(sw, sh));
+    cv.width = Math.round(sw * s); cv.height = Math.round(sh * s);
+    cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+    fitBox();
+  };
+  const fitBox = () => {
+    if (!src) return;
+    if (!ar) box = { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
+    else {
+      const r = ar * src.height / src.width; // w/h dalam koordinat normal
+      let w = 0.9, h = w / r; if (h > 0.9) { h = 0.9; w = h * r; }
+      box = { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+    }
+    drawBox();
+  };
+  const drawBox = () => {
+    Object.assign($('#cb').style, { left: box.x * 100 + '%', top: box.y * 100 + '%', width: box.w * 100 + '%', height: box.h * 100 + '%' });
+    $('#dim').textContent = `Hasil: ${Math.round(box.w * src.width)} × ${Math.round(box.h * src.height)} px`;
+  };
+  // seret & ubah ukuran
+  let drag = null;
+  const stg = () => $('#stg').getBoundingClientRect();
+  $('#cb').addEventListener('pointerdown', (e) => { e.preventDefault(); $('#cb').setPointerCapture(e.pointerId); drag = { mode: e.target.tagName === 'I' ? 'size' : 'move', sx: e.clientX, sy: e.clientY, b: { ...box } }; });
+  $('#cb').addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const r = stg(), dx = (e.clientX - drag.sx) / r.width, dy = (e.clientY - drag.sy) / r.height, b = drag.b;
+    if (drag.mode === 'move') { box.x = Math.min(1 - b.w, Math.max(0, b.x + dx)); box.y = Math.min(1 - b.h, Math.max(0, b.y + dy)); }
+    else {
+      let w = Math.max(0.05, Math.min(1 - b.x, b.w + dx)), h = Math.max(0.05, Math.min(1 - b.y, b.h + dy));
+      if (ar) { const k = ar * src.height / src.width; h = w / k; if (b.y + h > 1) { h = 1 - b.y; w = h * k; } }
+      box.w = w; box.h = h;
+    }
+    drawBox();
+  });
+  const end = () => (drag = null);
+  $('#cb').addEventListener('pointerup', end); $('#cb').addEventListener('pointercancel', end);
+  $('#rl').onclick = () => { rot = (rot + 270) % 360; render(); };
+  $('#rr').onclick = () => { rot = (rot + 90) % 360; render(); };
+  $('#fh').onclick = () => { fx *= -1; render(); };
+  $('#fv').onclick = () => { fy *= -1; render(); };
+  bindDrop(async ([f]) => { img = await loadImage(f); name = baseName(f.name); rot = 0; fx = fy = 1; $('#ed').classList.remove('hidden'); $('#drop').classList.add('hidden'); render(); });
+  $('#go').onclick = async () => {
+    const c = document.createElement('canvas'), fmt = $('#fmt').value;
+    c.width = Math.round(box.w * src.width); c.height = Math.round(box.h * src.height);
+    const x = c.getContext('2d'); if (fmt === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+    x.drawImage(src, Math.round(box.x * src.width), Math.round(box.y * src.height), c.width, c.height, 0, 0, c.width, c.height);
+    const blob = await canvasToBlob(c, fmt, 0.93);
+    saveBlob(blob, `${name}_potong.${fmt.split('/')[1].replace('jpeg', 'jpg')}`).catch((e) => toast(e.message));
+  };
+}
+
+/* =========================================================
+ * 14. Watermark gambar
+ * ========================================================= */
+function toolWatermark() {
+  openSheet(`${head('Watermark gambar')}
+    ${dropZone('image/*', true, 'Pilih foto (bisa banyak)')}
+    <label class="lbl">Teks watermark</label><input class="input" id="wt" value="© ${esc((Auth.user && Auth.user.name) || 'Tveis')}" maxlength="80">
+    <div class="row">
+      <div><label class="lbl">Posisi</label><select class="input" id="wp"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="c">Tengah</option><option value="tile">Ulang menyilang</option></select></div>
+      <div><label class="lbl">Warna</label><input type="color" id="wc" value="#ffffff" class="input" style="height:48px;padding:6px"></div>
+    </div>
+    ${rangeRow('ws', 'Ukuran', 2, 12, 0.5, 4, '%')}
+    ${rangeRow('wo', 'Transparansi', 10, 100, 5, 70, '%')}
+    <label class="check"><input type="checkbox" id="wsh" checked> Bayangan supaya terbaca</label>
+    <div id="pv"></div><div class="files" id="out"></div>`);
+  let files = [];
+  const draw = async (f) => {
+    const img = await loadImage(f), c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const t = $('#wt').value, pos = $('#wp').value, fs = Math.max(12, Math.round(Math.min(c.width, c.height) * $('#ws').value / 100));
+    x.font = `800 ${fs}px system-ui, sans-serif`; x.fillStyle = $('#wc').value; x.globalAlpha = $('#wo').value / 100;
+    if ($('#wsh').checked) { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = fs * 0.25; x.shadowOffsetY = fs * 0.06; }
+    const m = fs * 0.8, tw = x.measureText(t).width;
+    if (pos === 'tile') {
+      x.save(); x.translate(c.width / 2, c.height / 2); x.rotate(-Math.PI / 6);
+      const D = Math.hypot(c.width, c.height);
+      for (let yy = -D / 2; yy < D / 2; yy += fs * 4) for (let xx = -D / 2; xx < D / 2; xx += tw + fs * 3) x.fillText(t, xx, yy);
+      x.restore();
+    } else {
+      x.textBaseline = pos[0] === 't' ? 'top' : pos === 'c' ? 'middle' : 'alphabetic';
+      const px = pos === 'c' ? (c.width - tw) / 2 : pos[1] === 'l' ? m : c.width - tw - m;
+      const py = pos === 'c' ? c.height / 2 : pos[0] === 't' ? m : c.height - m;
+      x.fillText(t, px, py);
+    }
+    URL.revokeObjectURL(img.src);
+    return c;
+  };
+  const preview = async () => { if (!files.length) return; const c = await draw(files[0]); $('#pv').innerHTML = `<div class="stage"><img src="${c.toDataURL('image/jpeg', 0.8)}"></div><button class="btn primary block" id="go">${I.drop} Terapkan ke ${files.length} foto</button>`; $('#go').onclick = run; };
+  const run = async () => {
+    const outs = []; $('#out').innerHTML = '<div class="progress" id="prog"><div></div></div>';
+    for (let i = 0; i < files.length; i++) {
+      const c = await draw(files[i]); const type = files[i].type === 'image/png' ? 'image/png' : 'image/jpeg';
+      outs.push({ name: baseName(files[i].name) + '_wm.' + (type === 'image/png' ? 'png' : 'jpg'), blob: await canvasToBlob(c, type, 0.92), before: files[i].size });
+      setProg((i + 1) / files.length);
+    }
+    $('#out').innerHTML = outs.map((o, i) => resultRow(o.name, o.before, o.blob, i)).join('') + (outs.length > 1 ? `<button class="btn primary block" id="saveAll">${I.download} Simpan semua</button>` : '');
+    bindSaves(outs);
+  };
+  ['wt', 'wp', 'wc', 'ws', 'wo', 'wsh'].forEach((id) => $('#' + id).addEventListener('change', preview));
+  bindDrop((fs) => { files = fs; preview(); });
+}
+
+/* =========================================================
+ * 15. Kolase foto
+ * ========================================================= */
+function toolCollage() {
+  openSheet(`${head('Kolase foto')}
+    ${dropZone('image/*', true, 'Pilih 2–12 foto')}
+    <div class="row">
+      <div><label class="lbl">Tata letak</label><select class="input" id="lay"><option value="auto">Kotak otomatis</option><option value="2">2 kolom</option><option value="3">3 kolom</option><option value="v">Strip vertikal</option><option value="h">Strip horizontal</option></select></div>
+      <div><label class="lbl">Latar</label><input type="color" id="bg" value="#ffffff" class="input" style="height:48px;padding:6px"></div>
+    </div>
+    ${rangeRow('gap', 'Jarak', 0, 40, 2, 12, ' px')}
+    <label class="check"><input type="checkbox" id="rd" checked> Sudut membulat</label>
+    <div id="out"></div>`);
+  let imgs = [];
+  const build = async () => {
+    if (imgs.length < 2) { $('#out').innerHTML = '<div class="note warn">Pilih minimal 2 foto.</div>'; return; }
+    const lay = $('#lay').value, gap = +$('#gap').value * 2, bg = $('#bg').value, rad = $('#rd').checked ? gap * 0.8 + 8 : 0, W = 2048;
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    const rr = (px, py, w, h) => { x.beginPath(); x.roundRect ? x.roundRect(px, py, w, h, rad) : x.rect(px, py, w, h); };
+    const cover = (im, px, py, w, h) => { const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), sw = w / s, sh = h / s; x.save(); rr(px, py, w, h); x.clip(); x.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, px, py, w, h); x.restore(); };
+    if (lay === 'v' || lay === 'h') {
+      const vert = lay === 'v', S = vert ? W : 1200;
+      const sizes = imgs.map((im) => vert ? [S, S * im.naturalHeight / im.naturalWidth] : [S * im.naturalWidth / im.naturalHeight, S]);
+      c.width = vert ? S + gap * 2 : sizes.reduce((a, s) => a + s[0], 0) + gap * (imgs.length + 1);
+      c.height = vert ? sizes.reduce((a, s) => a + s[1], 0) + gap * (imgs.length + 1) : S + gap * 2;
+      x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+      let p = gap; imgs.forEach((im, i) => { const [w, h] = sizes[i]; vert ? cover(im, gap, p, w, h) : cover(im, p, gap, w, h); p += (vert ? h : w) + gap; });
+    } else {
+      const n = imgs.length, cols = lay === 'auto' ? Math.ceil(Math.sqrt(n)) : +lay, rows = Math.ceil(n / cols);
+      const cell = (W - gap * (cols + 1)) / cols;
+      c.width = W; c.height = Math.round(rows * cell + gap * (rows + 1));
+      x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+      imgs.forEach((im, i) => {
+        const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols;
+        const off = (cols - inRow) * (cell + gap) / 2;
+        cover(im, off + gap + (i % cols) * (cell + gap), gap + r * (cell + gap), cell, cell);
+      });
+    }
+    const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
+    $('#out').innerHTML = `<div class="stage"><img src="${URL.createObjectURL(blob)}"></div><div class="files">${resultRow('kolase_' + Date.now() + '.jpg', 0, blob, 0)}</div>`;
+    bindSaves([{ name: 'kolase_' + Date.now() + '.jpg', blob }]);
+  };
+  ['lay', 'bg', 'gap', 'rd'].forEach((id) => $('#' + id).addEventListener('change', build));
+  bindDrop(async (fs) => { imgs = []; for (const f of fs.slice(0, 12)) { try { imgs.push(await loadImage(f)); } catch {} } build(); });
+}
+
+/* =========================================================
+ * 16. Ambil palet warna
+ * ========================================================= */
+function toolPalette() {
+  openSheet(`${head('Palet warna dari gambar')}
+    ${dropZone('image/*', false, 'Pilih gambar')}
+    <div id="out"></div>`);
+  bindDrop(async ([f]) => {
+    const img = await loadImage(f), c = document.createElement('canvas'), s = Math.min(1, 120 / Math.max(img.naturalWidth, img.naturalHeight));
+    c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height).data, px = [];
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) px.push([d[i], d[i + 1], d[i + 2]]);
+    // k-means sederhana
+    const K = 8; let cen = Array.from({ length: K }, (_, k) => px[Math.floor((k + 0.5) * px.length / K)] || [0, 0, 0]);
+    let asg = new Array(px.length).fill(0);
+    for (let it = 0; it < 12; it++) {
+      const sum = cen.map(() => [0, 0, 0, 0]);
+      px.forEach((p, i) => { let b = 0, bd = 1e9; cen.forEach((q, k) => { const dd = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (dd < bd) { bd = dd; b = k; } }); asg[i] = b; const S = sum[b]; S[0] += p[0]; S[1] += p[1]; S[2] += p[2]; S[3]++; });
+      cen = sum.map((S, k) => (S[3] ? [S[0] / S[3], S[1] / S[3], S[2] / S[3]] : cen[k]));
+      cen.cnt = sum.map((S) => S[3]);
+    }
+    const hex = (p) => '#' + p.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+    const list = cen.map((p, k) => ({ hex: hex(p), n: cen.cnt[k], p })).filter((o) => o.n > 0).sort((a, b) => b.n - a.n)
+      .filter((o, i, arr) => arr.findIndex((q) => Math.abs(q.p[0] - o.p[0]) + Math.abs(q.p[1] - o.p[1]) + Math.abs(q.p[2] - o.p[2]) < 30) === i);
+    const tot0 = list.reduce((a, o) => a + o.n, 0); list.splice(0, list.length, ...list.filter((o) => o.n / tot0 >= 0.01)); const tot = list.reduce((a, o) => a + o.n, 0);
+    $('#out').innerHTML = `<div class="stage"><img src="${img.src}" style="max-height:220px;margin:0 auto"></div>
+      <div class="swatches">${list.map((o) => `<div class="swatch" data-c="${o.hex}"><div style="background:${o.hex}"></div><small>${o.hex} · ${Math.round(o.n / tot * 100)}%</small></div>`).join('')}</div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="cpAll">${I.copy} Salin semua</button><button class="btn primary" id="svP">${I.download} Simpan palet</button></div>
+      <div class="note">Ketuk warna untuk menyalin kodenya.</div>`;
+    $$('#out [data-c]').forEach((el) => (el.onclick = () => copyText(el.dataset.c)));
+    $('#cpAll').onclick = () => copyText(list.map((o) => o.hex).join(', '));
+    $('#svP').onclick = async () => {
+      const o = document.createElement('canvas'); o.width = 200 * list.length; o.height = 260; const g = o.getContext('2d');
+      list.forEach((l, i) => { g.fillStyle = l.hex; g.fillRect(i * 200, 0, 200, 200); g.fillStyle = '#fff'; g.fillRect(i * 200, 200, 200, 60); g.fillStyle = '#111'; g.font = '600 26px monospace'; g.fillText(l.hex, i * 200 + 30, 240); });
+      saveBlob(await canvasToBlob(o, 'image/png'), 'palet_' + baseName(f.name) + '.png');
+    };
+  });
+}
+
+/* =========================================================
+ * 17. Potong video
+ * ========================================================= */
+function toolVideoTrim() {
+  openSheet(`${head('Potong video')}
+    ${dropZone('video/*', false, 'Pilih video')}
+    <div id="ed" class="hidden">
+      <video id="vp" controls playsinline style="width:100%;max-height:46vh;border-radius:14px;background:#000;margin-top:12px"></video>
+      <div class="trim">
+        <div><label class="lbl">Mulai (mm:dd)</label><div class="input-wrap"><input class="input mono" id="ts" value="0:00.0"><button class="inline-btn" id="tsN">Sekarang</button></div></div>
+        <div><label class="lbl">Selesai</label><div class="input-wrap"><input class="input mono" id="te"><button class="inline-btn" id="teN">Sekarang</button></div></div>
+      </div>
+      <div class="note" id="tlen"></div>
+      <label class="check"><input type="checkbox" id="mute"> Hapus suara</label>
+      <button class="btn primary block" id="go">${I.cut} Potong video</button>
+      <div id="out"></div>
+    </div>`);
+  let file, ctrl;
+  const vp = $('#vp');
+  const upd = () => { const a = parseTime($('#ts').value), b = parseTime($('#te').value); $('#tlen').textContent = b > a ? `Durasi hasil: ${fmtTime(b - a)} · diproses secepat diputar` : 'Waktu selesai harus setelah waktu mulai'; };
+  $('#tsN').onclick = () => { $('#ts').value = fmtTime(vp.currentTime); upd(); };
+  $('#teN').onclick = () => { $('#te').value = fmtTime(vp.currentTime); upd(); };
+  ['ts', 'te'].forEach((id) => $('#' + id).addEventListener('input', upd));
+  openSheet._close = () => ctrl && ctrl.abort();
+  bindDrop(([f]) => {
+    file = f; vp.src = URL.createObjectURL(f); $('#ed').classList.remove('hidden'); $('#drop').classList.add('hidden');
+    vp.onloadedmetadata = () => { $('#te').value = fmtTime(vp.duration); upd(); };
+  });
+  $('#go').onclick = async () => {
+    const a = parseTime($('#ts').value), b = parseTime($('#te').value);
+    if (!(b > a)) return toast('Atur waktu mulai & selesai');
+    vp.pause(); ctrl = new AbortController();
+    $('#out').innerHTML = `<div class="progress" id="prog"><div></div></div><div class="note" id="st">Menyiapkan…</div><button class="btn block" id="cancel">Batal</button>`;
+    $('#cancel').onclick = () => ctrl.abort();
+    try {
+      const r = await transcodeVideo(file, { height: 0, start: a, end: b, mute: $('#mute').checked }, (p) => { setProg(p); $('#st').textContent = `Memproses ${Math.round(p * 100)}%`; }, ctrl.signal);
+      const blob = r.blob;
+      const name = baseName(file.name) + `_potong.${r.ext}`;
+      $('#out').innerHTML = `<video src="${URL.createObjectURL(blob)}" controls playsinline style="width:100%;max-height:40vh;border-radius:14px;background:#000;margin-top:12px"></video><div class="files">${resultRow(name, file.size, blob, 0)}</div>`;
+      bindSaves([{ name, blob }]);
+    } catch (e) { $('#out').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+}
+
+/* =========================================================
+ * 18. Potong audio / nada dering
+ * ========================================================= */
+function toolAudioTrim() {
+  openSheet(`${head('Potong audio')}
+    ${dropZone('audio/*,video/*', false, 'Pilih lagu, rekaman, atau video')}
+    <div id="ed" class="hidden">
+      <audio id="ap" controls style="width:100%;margin-top:12px"></audio>
+      <div class="trim">
+        <div><label class="lbl">Mulai</label><div class="input-wrap"><input class="input mono" id="ts" value="0:00.0"><button class="inline-btn" id="tsN">Sekarang</button></div></div>
+        <div><label class="lbl">Selesai</label><div class="input-wrap"><input class="input mono" id="te"><button class="inline-btn" id="teN">Sekarang</button></div></div>
+      </div>
+      <div class="note" id="tlen"></div>
+      <div class="row"><label class="check"><input type="checkbox" id="fi" checked> Fade in</label><label class="check"><input type="checkbox" id="fo" checked> Fade out</label></div>
+      <label class="lbl">Bitrate</label>
+      <div class="seg" id="kb"><button data-v="128">128 kbps</button><button data-v="192" class="on">192 kbps</button><button data-v="320">320 kbps</button></div>
+      <button class="btn primary block" id="go">${I.cut} Potong ke MP3</button>
+      <div class="progress" id="prog"><div></div></div>
+      <div class="files" id="out"></div>
+    </div>`);
+  let file, buf;
+  const ap = $('#ap'), getKb = segment($('#kb'));
+  const upd = () => { const a = parseTime($('#ts').value), b = parseTime($('#te').value); $('#tlen').textContent = b > a ? `Durasi hasil: ${fmtTime(b - a)}` : 'Waktu selesai harus setelah waktu mulai'; };
+  $('#tsN').onclick = () => { $('#ts').value = fmtTime(ap.currentTime); upd(); };
+  $('#teN').onclick = () => { $('#te').value = fmtTime(ap.currentTime); upd(); };
+  ['ts', 'te'].forEach((id) => $('#' + id).addEventListener('input', upd));
+  bindDrop(([f]) => {
+    file = f; buf = null; ap.src = URL.createObjectURL(f); $('#ed').classList.remove('hidden'); $('#drop').classList.add('hidden');
+    ap.onloadedmetadata = () => { $('#te').value = fmtTime(ap.duration); upd(); };
+  });
+  $('#go').onclick = async () => {
+    const a = parseTime($('#ts').value), b = parseTime($('#te').value);
+    if (!(b > a)) return toast('Atur waktu mulai & selesai');
+    const btn = $('#go'); busy(btn, true, 'Memotong…'); setProg(0.02);
+    try {
+      buf = buf || await decodeAudioFile(file);
+      const len = b - a, blob = await encodeMp3(buf, { kbps: +getKb(), start: a, end: b, fadeIn: $('#fi').checked ? Math.min(1.5, len / 4) : 0, fadeOut: $('#fo').checked ? Math.min(2, len / 4) : 0 });
+      const name = baseName(file.name) + '_potong.mp3';
+      $('#out').innerHTML = `<audio controls src="${URL.createObjectURL(blob)}" style="width:100%"></audio>${resultRow(name, 0, blob, 0)}`;
+      bindSaves([{ name, blob }]);
+    } catch (e) { $('#out').innerHTML = `<div class="err">${esc(/decode/i.test(e.message) || e.name === 'EncodingError' ? 'Format audio di file ini tidak didukung perangkat.' : e.message)}</div>`; }
+    busy(btn, false);
+  };
+}
+
+/* =========================================================
+ * 19. PDF ke gambar
+ * ========================================================= */
+function toolPdfToImg() {
+  openSheet(`${head('PDF ke gambar')}
+    ${dropZone('application/pdf', false, 'Pilih file PDF')}
+    <div class="row">
+      <div><label class="lbl">Kualitas</label><select class="input" id="sc"><option value="1.4">Sedang (100 dpi)</option><option value="2.1" selected>Tinggi (150 dpi)</option><option value="4.2">Cetak (300 dpi)</option></select></div>
+      <div><label class="lbl">Format</label><select class="input" id="fmt"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></div>
+    </div>
+    <div class="progress" id="prog"><div></div></div>
+    <div class="files" id="out"></div>`);
+  bindDrop(async ([f]) => {
+    $('#out').innerHTML = ''; setProg(0.02);
+    try {
+      await loadLib('pdfjs');
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      const sc = +$('#sc').value, fmt = $('#fmt').value, outs = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i), vp = page.getViewport({ scale: sc });
+        const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: x, viewport: vp }).promise; page.cleanup();
+        outs.push({ name: `${baseName(f.name)}_hal${i}.${fmt === 'image/png' ? 'png' : 'jpg'}`, blob: await canvasToBlob(c, fmt, 0.9) });
+        setProg(i / pdf.numPages);
+      }
+      $('#out').innerHTML = outs.map((o, i) => resultRow(o.name, 0, o.blob, i)).join('') + (outs.length > 1 ? `<button class="btn primary block" id="saveAll">${I.download} Simpan semua (${outs.length})</button>` : '');
+      bindSaves(outs);
+    } catch (e) { $('#out').innerHTML = `<div class="err">${esc(/password/i.test(e.message) ? 'PDF terkunci kata sandi' : e.message)}</div>`; }
+  });
+}
+
+/* =========================================================
+ * 20. Pisah / atur halaman PDF
+ * ========================================================= */
+function toolPdfPages(mode) {
+  openSheet(`${head(mode === 'split' ? 'Pisah PDF' : 'Atur halaman PDF')}
+    ${dropZone('application/pdf', false, 'Pilih file PDF')}
+    <div id="ed" class="hidden">
+      <div class="note">Ketuk halaman untuk memilih. ${mode === 'split' ? 'Atau tulis rentang, mis. <b>1-3, 5</b>.' : 'Putar atau hapus halaman yang dipilih.'}</div>
+      <div class="row" style="margin-top:10px"><input class="input mono" id="rg" placeholder="contoh: 1-3, 5"><button class="btn sm" id="all" style="flex:none">Pilih semua</button></div>
+      <div class="thumbs" id="th"></div>
+      ${mode === 'split'
+        ? `<div class="row" style="margin-top:12px"><button class="btn primary" id="ex">${I.split} Ambil terpilih</button><button class="btn" id="each">${I.layers} Pisah tiap halaman</button></div>`
+        : `<div class="row" style="margin-top:12px"><button class="btn" id="rl">${I.rotate} Putar kiri</button><button class="btn" id="rr">${I.rotate} Putar kanan</button><button class="btn danger" id="del">${I.trash} Hapus</button></div>
+           <button class="btn primary block" id="sv">${I.download} Simpan PDF</button>`}
+      <div class="progress" id="prog"><div></div></div>
+      <div class="files" id="out"></div>
+    </div>`);
+  let file, bytes, pages = [], sel = new Set(), name;
+  const drawSel = () => { $$('#th .pg').forEach((el) => el.classList.toggle('on', sel.has(+el.dataset.i))); $('#rg').value = toRange([...sel].sort((a, b) => a - b).map((i) => pages[i].n)); };
+  const toRange = (arr) => { const o = []; for (let i = 0; i < arr.length; i++) { let j = i; while (arr[j + 1] === arr[j] + 1) j++; o.push(j > i ? `${arr[i]}-${arr[j]}` : `${arr[i]}`); i = j; } return o.join(', '); };
+  const drawThumbs = () => {
+    $('#th').innerHTML = pages.map((p, i) => `<div class="pg" data-i="${i}"><img src="${p.thumb}" style="transform:rotate(${p.rot}deg)"><span>${p.n}</span></div>`).join('');
+    $$('#th .pg').forEach((el) => (el.onclick = () => { const i = +el.dataset.i; sel.has(i) ? sel.delete(i) : sel.add(i); drawSel(); }));
+    drawSel();
+  };
+  $('#rg').addEventListener('change', () => {
+    sel = new Set();
+    $('#rg').value.split(',').forEach((part) => { const [a, b] = part.split('-').map((x) => parseInt(x, 10)); if (!a) return; for (let k = a; k <= (b || a); k++) { const i = pages.findIndex((p) => p.n === k); if (i >= 0) sel.add(i); } });
+    drawSel();
+  });
+  $('#all').onclick = () => { sel = sel.size === pages.length ? new Set() : new Set(pages.map((_, i) => i)); drawSel(); };
+  bindDrop(async ([f]) => {
+    file = f; name = baseName(f.name); $('#drop').classList.add('hidden'); $('#ed').classList.remove('hidden'); setProg(0.02);
+    try {
+      bytes = new Uint8Array(await f.arrayBuffer());
+      await loadLib('pdfjs');
+      const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      pages = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 0.3 });
+        const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; pg.cleanup();
+        pages.push({ n: i, idx: i - 1, rot: 0, thumb: c.toDataURL('image/jpeg', 0.6) });
+        setProg(i / pdf.numPages);
+      }
+      drawThumbs();
+    } catch (e) { $('#out').innerHTML = `<div class="err">${esc(/password/i.test(e.message) ? 'PDF terkunci kata sandi' : e.message)}</div>`; }
+  });
+  const build = async (list) => {
+    await loadLib('pdflib');
+    const src = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+    const out = await PDFLib.PDFDocument.create();
+    const copied = await out.copyPages(src, list.map((p) => p.idx));
+    copied.forEach((pg, k) => { if (list[k].rot) pg.setRotation(PDFLib.degrees((pg.getRotation().angle + list[k].rot + 360) % 360)); out.addPage(pg); });
+    return new Blob([await out.save({ useObjectStreams: true })], { type: 'application/pdf' });
+  };
+  const show = (outs) => { $('#out').innerHTML = outs.map((o, i) => resultRow(o.name, 0, o.blob, i)).join('') + (outs.length > 1 ? `<button class="btn primary block" id="saveAll">${I.download} Simpan semua (${outs.length})</button>` : ''); bindSaves(outs); };
+  if (mode === 'split') {
+    $('#ex').onclick = async () => { if (!sel.size) return toast('Pilih halaman dulu'); const list = [...sel].sort((a, b) => a - b).map((i) => pages[i]); show([{ name: `${name}_hal_${$('#rg').value.replace(/\s/g, '')}.pdf`, blob: await build(list) }]); };
+    $('#each').onclick = async () => { const outs = []; for (let i = 0; i < pages.length; i++) { outs.push({ name: `${name}_hal${pages[i].n}.pdf`, blob: await build([pages[i]]) }); setProg((i + 1) / pages.length); } show(outs); };
+  } else {
+    const rot = (d) => { if (!sel.size) return toast('Pilih halaman dulu'); sel.forEach((i) => (pages[i].rot = (pages[i].rot + d + 360) % 360)); drawThumbs(); };
+    $('#rl').onclick = () => rot(-90); $('#rr').onclick = () => rot(90);
+    $('#del').onclick = () => { if (!sel.size) return toast('Pilih halaman dulu'); if (sel.size === pages.length) return toast('Minimal sisakan satu halaman'); pages = pages.filter((_, i) => !sel.has(i)); sel = new Set(); drawThumbs(); };
+    $('#sv').onclick = async () => show([{ name: `${name}_diatur.pdf`, blob: await build(pages) }]);
+  }
+}
+
+/* =========================================================
+ * 21. Pindai QR dari gambar
+ * ========================================================= */
+function toolQrScan() {
+  openSheet(`${head('Pindai QR code')}
+    ${dropZone('image/*', false, 'Pilih foto / screenshot QR')}
+    <div id="out"></div>`);
+  bindDrop(async ([f]) => {
+    $('#out').innerHTML = '<div class="skeleton" style="height:80px"></div>';
+    try {
+      const img = await loadImage(f);
+      let text = null;
+      if ('BarcodeDetector' in window) { try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(img); if (r[0]) text = r[0].rawValue; } catch {} }
+      if (text == null) {
+        await loadLib('jsqr');
+        for (const max of [1200, 800, 2000]) {
+          const c = document.createElement('canvas'), s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+          const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+          const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+          if (r) { text = r.data; break; }
+        }
+      }
+      if (text == null) throw new Error('QR code tidak terbaca. Pastikan QR jelas, tidak terpotong, dan cukup besar.');
+      const isUrl = /^https?:\/\//i.test(text);
+      $('#out').innerHTML = `<div class="card" style="margin-top:12px"><div class="card-h">${I.okc}<b>Isi QR</b></div><div class="pw-out" style="font-size:15px">${esc(text)}</div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="cp">${I.copy} Salin</button>${isUrl ? `<button class="btn primary" id="op">${I.ext} Buka</button>` : ''}</div>
+        ${isUrl ? '<div class="note warn">Periksa alamatnya sebelum membuka link dari QR yang tidak kamu kenal.</div>' : ''}</div>`;
+      $('#cp').onclick = () => copyText(text);
+      if (isUrl) $('#op').onclick = () => openExternal(text);
+    } catch (e) { $('#out').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  });
+}
+
+/* =========================================================
+ * 22. Pembuat password
+ * ========================================================= */
+function toolPassword() {
+  openSheet(`${head('Pembuat password')}
+    ${rangeRow('ln', 'Panjang', 6, 64, 1, 16)}
+    <label class="check"><input type="checkbox" id="up" checked> Huruf besar (A–Z)</label>
+    <label class="check"><input type="checkbox" id="lo" checked> Huruf kecil (a–z)</label>
+    <label class="check"><input type="checkbox" id="nu" checked> Angka (0–9)</label>
+    <label class="check"><input type="checkbox" id="sy" checked> Simbol (!@#…)</label>
+    <label class="check"><input type="checkbox" id="am"> Hindari karakter mirip (l, 1, O, 0)</label>
+    <div class="pw-out" id="pw"></div>
+    <div class="strength"><div id="st"></div></div><div class="note" id="stt"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="re">${I.refresh} Buat lagi</button><button class="btn primary" id="cp">${I.copy} Salin</button></div>
+    <div class="note">Dibuat acak di perangkatmu dengan crypto.getRandomValues, tidak dikirim ke mana pun.</div>`);
+  const gen = () => {
+    let sets = [];
+    if ($('#up').checked) sets.push('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    if ($('#lo').checked) sets.push('abcdefghijklmnopqrstuvwxyz');
+    if ($('#nu').checked) sets.push('0123456789');
+    if ($('#sy').checked) sets.push('!@#$%^&*()-_=+[]{};:,.?/');
+    if (!sets.length) { $('#lo').checked = true; sets = ['abcdefghijklmnopqrstuvwxyz']; }
+    if ($('#am').checked) sets = sets.map((s) => s.replace(/[lI1O0o]/g, ''));
+    const all = sets.join(''), n = +$('#ln').value, rnd = new Uint32Array(n + sets.length);
+    crypto.getRandomValues(rnd);
+    const ch = sets.map((s, i) => s[rnd[n + i] % s.length]);
+    for (let i = ch.length; i < n; i++) ch.push(all[rnd[i] % all.length]);
+    for (let i = ch.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [ch[i], ch[j]] = [ch[j], ch[i]]; }
+    const pw = ch.slice(0, n).join(''), bits = Math.round(n * Math.log2(all.length));
+    $('#pw').textContent = pw;
+    const lv = bits < 45 ? ['Lemah', 25, 'var(--danger)'] : bits < 70 ? ['Cukup', 55, 'var(--warn)'] : bits < 100 ? ['Kuat', 80, 'var(--ok)'] : ['Sangat kuat', 100, 'var(--ok)'];
+    Object.assign($('#st').style, { width: lv[1] + '%', background: lv[2] });
+    $('#stt').textContent = `${lv[0]} · ±${bits} bit entropi`;
+  };
+  ['ln', 'up', 'lo', 'nu', 'sy', 'am'].forEach((id) => $('#' + id).addEventListener('input', gen));
+  $('#re').onclick = gen; $('#cp').onclick = () => copyText($('#pw').textContent);
+  gen();
+}
+
+/* =========================================================
+ * 23. Alat teks
+ * ========================================================= */
+function toolText() {
+  openSheet(`${head('Alat teks')}
+    <textarea class="input" id="tx" rows="7" placeholder="Tempel atau ketik teks di sini…"></textarea>
+    <div class="tiles" id="ts" style="margin-top:10px"></div>
+    <label class="lbl">Ubah teks</label>
+    <div class="filter-chips" style="flex-wrap:wrap">
+      <button data-tx="up">HURUF BESAR</button><button data-tx="lo">huruf kecil</button><button data-tx="ti">Judul Tiap Kata</button><button data-tx="se">Awal kalimat</button>
+      <button data-tx="sp">Rapikan spasi</button><button data-tx="nl">Hapus baris kosong</button><button data-tx="so">Urutkan baris</button><button data-tx="un">Hapus baris ganda</button>
+      <button data-tx="rv">Balik teks</button><button data-tx="sl">jadi-slug</button>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="pa">${I.clip} Tempel</button><button class="btn" id="cl">${I.trash} Kosongkan</button><button class="btn primary" id="cp">${I.copy} Salin</button></div>`);
+  const tx = $('#tx');
+  const stats = () => {
+    const t = tx.value, words = (t.match(/\S+/g) || []).length;
+    const st = [['Karakter', t.length], ['Tanpa spasi', t.replace(/\s/g, '').length], ['Kata', words], ['Kalimat', (t.match(/[^.!?\n]+[.!?]+/g) || []).length || (t.trim() ? 1 : 0)], ['Baris', t ? t.split('\n').length : 0], ['Waktu baca', Math.max(t.trim() ? 1 : 0, Math.round(words / 200)) + ' mnt']];
+    $('#ts').innerHTML = st.map(([l, v]) => `<div class="tile" style="padding:10px 12px"><small>${l}</small><b style="font-size:20px">${typeof v === 'number' ? v.toLocaleString('id-ID') : v}</b></div>`).join('');
+  };
+  const T = {
+    up: (t) => t.toUpperCase(), lo: (t) => t.toLowerCase(),
+    ti: (t) => t.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()),
+    se: (t) => t.toLowerCase().replace(/(^\s*|[.!?]\s+)([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()),
+    sp: (t) => t.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim(),
+    nl: (t) => t.split('\n').filter((l) => l.trim()).join('\n'),
+    so: (t) => t.split('\n').sort((a, b) => a.localeCompare(b, 'id')).join('\n'),
+    un: (t) => [...new Set(t.split('\n'))].join('\n'),
+    rv: (t) => [...t].reverse().join(''),
+    sl: (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  };
+  $$('#sheetBody [data-tx]').forEach((b) => (b.onclick = () => { tx.value = T[b.dataset.tx](tx.value); stats(); }));
+  tx.addEventListener('input', stats);
+  $('#pa').onclick = async () => { tx.value += await readClipboard(); stats(); };
+  $('#cl').onclick = () => { tx.value = ''; stats(); };
+  $('#cp').onclick = () => copyText(tx.value);
+  stats();
+}
+
+/* =========================================================
+ * 24. Gambar <-> Base64
+ * ========================================================= */
+function toolBase64() {
+  openSheet(`${head('Gambar ⇄ Base64')}
+    <div class="seg" id="md"><button data-v="enc" class="on">Gambar → Base64</button><button data-v="dec">Base64 → Gambar</button></div>
+    <div id="enc">${dropZone('image/*', false, 'Pilih gambar')}<div id="eo"></div></div>
+    <div id="dec" class="hidden"><textarea class="input" id="bi" rows="6" placeholder="data:image/png;base64,..." style="margin-top:12px"></textarea><button class="btn primary block" id="dg">${I.image} Tampilkan gambar</button><div id="do"></div></div>`);
+  segment($('#md'), (v) => { $('#enc').classList.toggle('hidden', v !== 'enc'); $('#dec').classList.toggle('hidden', v !== 'dec'); });
+  bindDrop(([f]) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const d = String(fr.result);
+      $('#eo').innerHTML = `<textarea class="input mono" rows="6" readonly style="margin-top:12px;font-size:12px">${esc(d.length > 200000 ? d.slice(0, 200000) + '…' : d)}</textarea>
+        <div class="note">${fmtSize(d.length)} teks${d.length > 200000 ? ' · ditampilkan sebagian, tombol Salin menyalin semuanya' : ''}</div>
+        <div class="row" style="margin-top:10px"><button class="btn primary" id="c1">${I.copy} Salin data URI</button><button class="btn" id="c2">${I.code} Salin tag &lt;img&gt;</button></div>`;
+      $('#c1').onclick = () => copyText(d);
+      $('#c2').onclick = () => copyText(`<img src="${d}" alt="">`);
+    };
+    fr.readAsDataURL(f);
+  });
+  $('#dg').onclick = async () => {
+    let v = $('#bi').value.trim().replace(/\s/g, '');
+    if (!v) return toast('Tempel Base64 dulu');
+    if (!v.startsWith('data:')) v = 'data:image/png;base64,' + v;
+    try {
+      const blob = await (await fetch(v)).blob();
+      const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+      $('#do').innerHTML = `<div class="stage"><img src="${URL.createObjectURL(blob)}" style="margin:0 auto"></div><button class="btn primary block" id="sv">${I.download} Simpan .${ext}</button>`;
+      $('#sv').onclick = () => saveBlob(blob, 'base64_' + Date.now() + '.' + ext);
+    } catch { $('#do').innerHTML = '<div class="err">Teks Base64 tidak valid</div>'; }
+  };
+}
+
+/* =========================================================
+ * Daftar alat + pencarian
+ * ========================================================= */
+const TOOL_CATS = [['img', 'Gambar'], ['vid', 'Video & audio'], ['pdf', 'PDF'], ['etc', 'Teks & lainnya']];
+const TOOLS = [
+  { g: 'img', n: 'Kompres gambar', d: 'Perkecil ukuran foto tanpa terlihat beda', i: 'shrink', c: '#7b4dff', k: 'kecil compress jpg', f: toolImgCompress },
+  { g: 'img', n: 'HD-kan gambar', d: 'Perbesar 2–4× & pertajam foto buram', i: 'sparkle', c: '#e0457b', pro: true, k: 'upscale jernih tajam', f: toolImgHD },
+  { g: 'img', n: 'Potong & putar gambar', d: 'Crop 1:1, 4:5, 16:9, putar & balik', i: 'crop', c: '#2a9df4', nw: true, k: 'crop rotate flip', f: toolImgCrop },
+  { g: 'img', n: 'Ubah format & ukuran', d: 'JPG, PNG, WEBP, resize, persegi', i: 'resize', c: '#3478ff', k: 'convert png webp', f: toolImgConvert },
+  { g: 'img', n: 'Watermark gambar', d: 'Tambah teks © ke banyak foto sekaligus', i: 'drop', c: '#0fa3b1', nw: true, k: 'tanda air copyright', f: toolWatermark },
+  { g: 'img', n: 'Kolase foto', d: 'Gabung 2–12 foto jadi satu', i: 'collage', c: '#f06292', pro: true, nw: true, k: 'grid collage gabung foto', f: toolCollage },
+  { g: 'img', n: 'Palet warna', d: 'Ambil warna dominan + kode HEX', i: 'palette', c: '#ff8a3d', nw: true, k: 'warna color hex', f: toolPalette },
+  { g: 'img', n: 'Hapus metadata', d: 'Cek & buang lokasi GPS dari foto', i: 'lock', c: '#2ab37a', k: 'exif gps privasi', f: toolExif },
+  { g: 'vid', n: 'Kompres video', d: 'Kecilkan video untuk WA/upload', i: 'shrink', c: '#ff7a45', k: 'kecil compress mp4', f: () => videoTool('compress') },
+  { g: 'vid', n: 'HD-kan video', d: 'Naikkan ke 1080p/2K + pertajam', i: 'sparkle', c: '#d63e78', pro: true, k: 'upscale jernih', f: () => videoTool('hd') },
+  { g: 'vid', n: 'Potong video', d: 'Ambil bagian tertentu dari video', i: 'cut', c: '#8e5cf7', pro: true, nw: true, k: 'trim cut klip', f: toolVideoTrim },
+  { g: 'vid', n: 'Video ke MP3', d: 'Ambil audio dari video', i: 'music', c: '#20b5c4', pro: true, k: 'audio convert lagu', f: toolToMp3 },
+  { g: 'vid', n: 'Potong audio', d: 'Potong lagu jadi nada dering + fade', i: 'wave', c: '#14b88a', pro: true, nw: true, k: 'ringtone trim mp3 nada dering', f: toolAudioTrim },
+  { g: 'vid', n: 'Thumbnail YouTube', d: 'Unduh gambar sampul resolusi penuh', i: 'yt', c: '#e62117', k: 'cover sampul', f: toolYtThumb },
+  { g: 'pdf', n: 'Kompres PDF', d: 'Perkecil PDF untuk dikirim', i: 'shrink', c: '#e64545', k: 'kecil compress', f: toolPdfCompress },
+  { g: 'pdf', n: 'Gabung PDF', d: 'Satukan beberapa PDF', i: 'merge', c: '#a052ff', pro: true, k: 'merge satukan', f: toolPdfMerge },
+  { g: 'pdf', n: 'Pisah PDF', d: 'Ambil halaman tertentu / pecah per halaman', i: 'split', c: '#d9822b', nw: true, k: 'split ekstrak halaman', f: () => toolPdfPages('split') },
+  { g: 'pdf', n: 'Atur halaman PDF', d: 'Putar & hapus halaman', i: 'layers', c: '#5b6cff', nw: true, k: 'rotate putar hapus halaman', f: () => toolPdfPages('edit') },
+  { g: 'pdf', n: 'PDF ke gambar', d: 'Jadikan tiap halaman JPG/PNG', i: 'image', c: '#c2410c', nw: true, k: 'convert jpg png', f: toolPdfToImg },
+  { g: 'pdf', n: 'Gambar ke PDF', d: 'Foto / scan jadi satu PDF', i: 'file', c: '#3478ff', k: 'convert scan', f: toolImgPdf },
+  { g: 'etc', n: 'Buat QR code', d: 'Dari link atau teks apa pun', i: 'qr', c: '#454d63', k: 'barcode', f: toolQr },
+  { g: 'etc', n: 'Pindai QR code', d: 'Baca QR dari foto / screenshot', i: 'scan', c: '#2f855a', nw: true, k: 'scan baca barcode', f: toolQrScan },
+  { g: 'etc', n: 'Pembuat password', d: 'Password acak yang kuat', i: 'key', c: '#b7791f', nw: true, k: 'sandi random generator', f: toolPassword },
+  { g: 'etc', n: 'Alat teks', d: 'Hitung kata, huruf besar/kecil, rapikan', i: 'text', c: '#6b7280', nw: true, k: 'kata karakter word count', f: toolText },
+  { g: 'etc', n: 'Gambar ⇄ Base64', d: 'Ubah gambar ke kode & sebaliknya', i: 'code', c: '#374151', nw: true, k: 'encode decode data uri', f: toolBase64 }
+];
+window.TOOLS = TOOLS;
+
+function runTool(t) {
+  const go = () => { _curTool = t; try { t.f(); } finally { _curTool = null; } };
+  if (t.pro) requirePro(t.n, go); else go();
+}
+
+let toolCat = 'all';
+function renderTools() {
+  const q = $('#toolQ').value.trim().toLowerCase();
+  const match = (t) => (toolCat === 'all' || toolCat === t.g || (toolCat === 'pro' && t.pro) || (toolCat === 'new' && t.nw)) &&
+    (!q || (t.n + ' ' + t.d + ' ' + (t.k || '')).toLowerCase().includes(q));
+  let html = '', any = false;
+  for (const [g, label] of TOOL_CATS) {
+    const list = TOOLS.filter((t) => t.g === g && match(t));
+    if (!list.length) continue; any = true;
+    html += `<div class="section-title">${label}</div><div class="tools">${list.map((t) => `<button class="tool" data-t="${TOOLS.indexOf(t)}">
+      <div class="ti" style="--c:${t.c}">${I[t.i]}</div><b>${esc(t.n)}</b><small>${esc(t.d)}</small>
+      ${t.pro ? '<span class="pro-badge"></span>' : t.nw ? '<span class="new">BARU</span>' : ''}</button>`).join('')}</div>`;
+  }
+  $('#toolList').innerHTML = html;
+  $('#toolEmpty').classList.toggle('hidden', any);
+  $$('#toolList [data-t]').forEach((b) => (b.onclick = () => runTool(TOOLS[+b.dataset.t])));
+  refreshToolBadges();
+}
+function refreshToolBadges() {
+  const pro = Auth.isPro;
+  $$('.pro-badge').forEach((el) => { el.className = 'pro-badge' + (pro ? ' open' : ''); el.innerHTML = pro ? `${I.check}PRO` : `${I.crown}PRO`; });
+}
+window.refreshToolBadges = refreshToolBadges;
+
+$('#toolCats').innerHTML = [['all', 'Semua'], ...TOOL_CATS, ['pro', 'Pro'], ['new', 'Baru']].map(([v, l]) => `<button data-c="${v}" class="${v === 'all' ? 'on' : ''}">${l}</button>`).join('');
+$$('#toolCats button').forEach((b) => (b.onclick = () => { toolCat = b.dataset.c; $$('#toolCats button').forEach((x) => x.classList.toggle('on', x === b)); renderTools(); }));
+$('#toolQ').addEventListener('input', renderTools);
+renderTools();
 Auth.render();

@@ -1,11 +1,11 @@
 {
   "name": "Tveis",
   "short_name": "Tveis",
-  "description": "Semua tools dalam satu aplikasi: unduh sosmed tanpa watermark, lihat profil, kompres & HD.",
+  "description": "Semua tools dalam satu aplikasi: unduh sosmed tanpa watermark, lihat profil, edit gambar, video, audio, dan PDF.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0b0c10",
-  "theme_color": "#0b0c10",
+  "background_color": "#08080f",
+  "theme_color": "#08080f",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
   "share_target": { "action": "./", "method": "GET", "params": { "url": "url", "text": "url" } }
 }

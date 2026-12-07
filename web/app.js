@@ -120,10 +120,12 @@ function busy(btn, on, label) {
 }
 function openSheet(html, onClose) {
   $('#sheetBody').innerHTML = html; hydrateIcons($('#sheetBody'));
+  const was = $('#sheet').classList.contains('on');
+  if (was && openSheet._close) try { openSheet._close(); } catch {}
   $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
   $('#sheet').scrollTop = 0;
   openSheet._close = onClose;
-  history.pushState({ sheet: 1 }, '');
+  if (!was) history.pushState({ sheet: 1 }, '');
 }
 function closeSheet(fromPop) {
   if (!$('#sheet').classList.contains('on')) return;
@@ -136,11 +138,21 @@ function closeSheet(fromPop) {
 window.addEventListener('popstate', () => closeSheet(true));
 $('#sheetBg').addEventListener('click', () => closeSheet());
 
+let _logoN = 0;
+function logoSvg(cls = '') {
+  const g = 'tlg' + (++_logoN);
+  return `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7B4DFF"/><stop offset=".5" stop-color="#3478FF"/><stop offset="1" stop-color="#14D3C0"/></linearGradient><radialGradient id="${g}h" cx=".3" cy=".12" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="512" height="512" rx="124" fill="url(#${g})"/><rect width="512" height="512" rx="124" fill="url(#${g}h)"/><g transform="translate(-20 0)"><path d="M236 116v210q0 70 70 70h40M156 204h170" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="50"/><path d="M388 112l13 33 33 13-33 13-13 33-13-33-33-13 33-13z" fill="#fff"/></g></svg>`;
+}
+$$('[data-logo]').forEach((el) => (el.innerHTML = logoSvg()));
+
 function showView(id) {
+  if (id === 'v-admin' && !(Auth.user && Auth.user.admin)) id = 'v-acct';
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === id));
   $$('.nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === id));
+  const v = $('#' + id); if (v) $('#topTitle').textContent = v.dataset.title || '';
   window.scrollTo({ top: 0 });
   store.set('view', id);
+  document.dispatchEvent(new CustomEvent('tveis:view', { detail: id }));
 }
 $$('.nav button').forEach((b) => b.addEventListener('click', () => showView(b.dataset.v)));
 
@@ -424,12 +436,13 @@ async function extract(url, mode) {
  * Halaman UNDUH
  * ========================================================= */
 const getMode = segment($('#dlMode'));
-$('#dlChips').innerHTML = ['TikTok', 'Instagram', 'YouTube', 'X', 'Facebook', 'Pinterest', 'Threads', 'Reddit', 'Douyin', 'SoundCloud*'].map((t) => `<span class="chip">${t}</span>`).join('');
+const DL_PLATS = ['tiktok', 'instagram', 'youtube', 'twitter', 'facebook', 'pinterest', 'threads', 'reddit', 'soundcloud'];
+$('#dlChips').innerHTML = DL_PLATS.map((k) => `<span class="chip" data-p="${k}">${platIcon(k)}${PLATFORMS[k].name}${k === 'soundcloud' ? '*' : ''}</span>`).join('');
 $('#pasteBtn').addEventListener('click', async () => { const t = await readClipboard(); if (t) { $('#dlUrl').value = t.trim(); $('#dlUrl').dispatchEvent(new Event('input')); } });
 $('#dlUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#dlGo').click(); });
 $('#dlUrl').addEventListener('input', () => {
   const p = detectPlatform($('#dlUrl').value);
-  $$('#dlChips .chip').forEach((c) => c.classList.toggle('on', PLATFORMS[p] && c.textContent.replace('*', '').startsWith(PLATFORMS[p].name)));
+  $$('#dlChips .chip').forEach((c) => c.classList.toggle('on', c.dataset.p === p));
 });
 
 const itemIcon = (t) => (t === 'audio' ? I.music : t === 'image' ? I.image : I.video);
@@ -511,13 +524,16 @@ function addHistory(h) {
 }
 function renderHistory() {
   const list = store.get('hist', []);
-  $('#hist').innerHTML = list.length ? list.map((h, i) => `<div class="item" data-h="${i}" style="cursor:pointer">
+  $('#histClear2').classList.toggle('hidden', !list.length);
+  $('#hist').innerHTML = list.length ? list.map((h, i) => `<div class="item click" data-h="${i}">
       <div class="ic">${platIcon(h.platform)}</div>
       <div class="meta"><b>${esc(h.title)}</b><small>${new Date(h.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</small></div>
     </div>`).join('') : '<div class="empty">Belum ada unduhan.</div>';
   $$('#hist [data-h]').forEach((el) => el.addEventListener('click', () => { const h = list[+el.dataset.h]; $('#dlUrl').value = h.url; window.scrollTo({ top: 0, behavior: 'smooth' }); runDownload(h.url); }));
 }
-$('#clearHist').addEventListener('click', () => { store.set('hist', []); renderHistory(); toast('Riwayat dihapus'); });
+const clearHist = () => { store.set('hist', []); renderHistory(); toast('Riwayat dihapus'); };
+$('#clearHist').addEventListener('click', clearHist);
+$('#histClear2').addEventListener('click', clearHist);
 
 /* =========================================================
  * Halaman PROFIL (stalk)
@@ -683,50 +699,153 @@ $('#stalkGo').addEventListener('click', async () => {
 
 
 /* =========================================================
- * AKUN (login / daftar) & fitur khusus member
+ * AKUN: login / daftar, paket Pro, kode hadiah, pengumuman
  * ========================================================= */
+const PRO_PERKS = ['HD-kan gambar & video', 'Video/audio ke MP3, potong video & audio', 'Kolase foto, gabung & pisah PDF', 'Semua alat baru lebih dulu'];
+const MEMBER_PERKS = ['Lihat profil Instagram, TikTok, X, YouTube & lainnya', 'Tukar kode hadiah untuk dapat Pro', 'Gratis, cukup username & password'];
+const fmtDate = (t) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+const daysLeft = (t) => Math.max(0, Math.ceil((t - Date.now()) / 864e5));
+function proUntilText(u) {
+  if (!u || !u.pro) return '';
+  if (u.proSource === 'admin') return 'Admin · Pro selamanya';
+  if (u.proUntil === -1) return 'Pro selamanya';
+  const d = daysLeft(u.proUntil);
+  return `Pro sampai ${fmtDate(u.proUntil)} · sisa ${d} hari${u.proSource === 'promo' ? ' (promo)' : ''}`;
+}
+
 const Auth = {
   get token() { return store.get('auth', null)?.token || ''; },
   get user() { return store.get('auth', null)?.user || null; },
+  get isPro() { const u = this.user; return !!(u && u.pro && (u.proUntil === -1 || u.proUntil > Date.now())); },
   _after: null,
 
   set(data) { store.set('auth', data); this.render(); },
+  setUser(u) { store.set('auth', { token: this.token, user: u }); this.render(); },
   clear() { store.set('auth', null); this.render(); },
   expired() { if (this.user) { this.clear(); toast('Sesi berakhir, silakan masuk lagi'); } },
 
   initial(u) { return ((u && (u.name || u.username)) || '?').trim().charAt(0).toUpperCase(); },
 
   render() {
-    const u = this.user, b = $('#acctBtn');
+    const u = this.user, pro = this.isPro, b = $('#acctBtn');
     b.classList.toggle('guest', !u);
+    b.classList.toggle('pro', pro);
     $('.av', b).innerHTML = u ? esc(this.initial(u)) : I.user;
     $('.nm', b).textContent = u ? (u.name || u.username).split(' ')[0].slice(0, 12) : 'Masuk';
-    // setelan
-    $('#acctCard').innerHTML = u
-      ? `<div class="acct-head"><div class="big">${esc(this.initial(u))}</div><div style="flex:1;min-width:0"><b>${esc(u.name || u.username)}</b><small>@${esc(u.username)} · Member</small></div></div>
-         <div class="perks">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
-         <button class="btn block" id="logoutBtn">${I.logout} Keluar</button>`
-      : `<div class="acct-head"><div class="big" style="background:var(--glass-2);color:var(--text)">${I.user}</div><div><b>Belum masuk</b><small>Masuk untuk membuka fitur khusus member</small></div></div>
-         <div class="row" style="margin-top:14px"><button class="btn primary" id="sLogin">${I.login} Masuk</button><button class="btn" id="sReg">Daftar</button></div>`;
-    hydrateIcons($('#acctCard'));
-    const lo = $('#logoutBtn'); if (lo) lo.onclick = () => this.logout();
-    const sl = $('#sLogin'); if (sl) sl.onclick = () => this.open('login');
-    const sr = $('#sReg'); if (sr) sr.onclick = () => this.open('register');
+    const pill = $('#planPill');
+    pill.classList.toggle('hidden', !pro);
+    pill.innerHTML = `${I.crown}PRO`;
+    $$('.admin-only').forEach((el) => el.classList.toggle('hidden', !(u && u.admin)));
+    const an = $('[data-v="v-admin"]'); an.classList.toggle('has-dot', !!(u && u.admin && u.pendingOrders > 0));
+    an.dataset.count = u && u.pendingOrders ? u.pendingOrders : '';
+    if (!(u && u.admin) && $('#v-admin').classList.contains('on')) showView('v-acct');
+    // promo di sidebar
+    $('#sideFoot').innerHTML = pro ? '' : `<div class="side-promo"><b>${I.crown}Tveis Pro</b><p>Buka HD, potong video & audio, kolase, dan semua alat Pro. Bayar pakai QRIS.</p><button class="btn sm gold" style="width:100%" id="sideGo">${I.crown}Beli Pro</button></div>`;
+    const sg = $('#sideGo'); if (sg) sg.onclick = () => Shop.open();
+    this.renderDashboard();
     // halaman profil
     $('#stalkForm').classList.toggle('hidden', !u);
-    $('#stalkLock').innerHTML = u ? '' : lockCard('Lihat profil khusus member', 'Masuk atau daftar gratis untuk melihat profil Instagram, TikTok, X, YouTube, GitHub, dan Reddit.');
+    $('#stalkLock').innerHTML = u ? '' : lockCard('Lihat profil khusus member', 'Masuk atau daftar gratis untuk melihat profil Instagram, TikTok, X, YouTube, GitHub, dan Reddit.', MEMBER_PERKS);
     bindLockCard($('#stalkLock'));
     if (!u) $('#stalkOut').innerHTML = '';
-    // lencana alat
-    $$('.pro-badge').forEach((el) => { el.classList.toggle('open', !!u); el.innerHTML = u ? `${I.okc}MEMBER` : `${I.lock}PRO`; });
+    if (window.refreshToolBadges) window.refreshToolBadges();
+    renderAnnounce();
+  },
+
+  renderDashboard() {
+    const u = this.user, pro = this.isPro, el = $('#acctMain');
+    if (!u) {
+      el.innerHTML = `<div class="hero"><span class="eyebrow">Akun</span><h1>Akun <span class="gt">Tveis</span></h1><p>Masuk untuk membuka fitur member dan Pro.</p></div>
+        ${lockCard('Belum masuk', 'Daftar gratis untuk melihat profil publik, lalu beli Pro atau tukar kode hadiah.', MEMBER_PERKS)}
+        <div id="shopCard" style="margin-top:12px"></div>
+        <div class="section-title">Setelan</div>`;
+      bindLockCard(el); hydrateIcons(el); if (window.Shop) Shop.renderCard(); return;
+    }
+    el.innerHTML = `<div class="hero"><span class="eyebrow">Dashboard</span><h1>Hai, <span class="gt">${esc((u.name || u.username).split(' ')[0])}</span></h1><p>Kelola paket, kode hadiah, dan akunmu.</p></div>
+      <div class="card plan-card ${pro ? 'is-pro' : ''}">
+        <div class="plan-top">
+          <div class="big">${esc(this.initial(u))}</div>
+          <div class="who"><b>${esc(u.name || u.username)} ${pro ? `<span class="badge pro">${I.crown}PRO</span>` : '<span class="badge">GRATIS</span>'}${u.admin ? `<span class="badge admin">${I.shield}ADMIN</span>` : ''}</b>
+            <small>@${esc(u.username)}${u.created ? ' · bergabung ' + fmtDate(u.created) : ''}</small></div>
+        </div>
+        <div class="plan-meter">${pro ? I.crown : I.gift}<div>
+          <b>${pro ? proUntilText(u) : 'Paket gratis'}</b>
+          <small>${pro ? 'Semua alat Pro terbuka.' : 'Beli lewat QRIS, tukar kode hadiah, atau dapat hadiah dari admin.'}</small></div>${pro ? '' : `<button class="btn sm gold" id="buyPro">${I.crown}Beli Pro</button>`}</div>
+        ${u.pro && u.proUntil > 0 && u.proSource !== 'admin' ? `<div class="meter ${daysLeft(u.proUntil) <= 3 ? 'hot' : ''}"><div style="width:${Math.min(100, Math.round(daysLeft(u.proUntil) / 30 * 100))}%"></div></div>` : ''}
+        <label class="lbl">Kode hadiah</label>
+        <form class="redeem" id="rdForm"><input class="input" id="rdCode" placeholder="TVEIS-XXXX-XXXX" autocomplete="off" autocapitalize="characters"><button class="btn ${pro ? '' : 'gold'}" type="submit">${I.gift}Tukar</button></form>
+        <div class="err hidden" id="rdErr"></div>
+      </div>
+      <div id="shopCard" style="margin-top:12px"></div>
+      <div class="grid-2" style="margin-top:12px">
+        <div class="card">
+          <div class="card-h">${I.crown}<b>Yang kamu dapat dengan Pro</b></div>
+          <div class="perks gold">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
+        </div>
+        <div class="card">
+          <div class="card-h">${I.user}<b>Akun</b></div>
+          <div class="files">
+            <div class="item click" id="edName"><div class="ic">${I.edit}</div><div class="meta"><b>Ubah nama tampilan</b><small>${esc(u.name || u.username)}</small></div></div>
+            <div class="item click" id="edPass"><div class="ic">${I.key}</div><div class="meta"><b>Ganti password</b><small>Disarankan berkala</small></div></div>
+            ${u.admin ? `<div class="item click" id="goAdmin"><div class="ic">${I.shield}</div><div class="meta"><b>Dashboard admin</b><small>Hadiahkan Pro, kode, pengumuman</small></div></div>` : ''}
+            <div class="item click" id="logoutBtn"><div class="ic" style="color:var(--danger)">${I.logout}</div><div class="meta"><b>Keluar</b><small>Dari perangkat ini</small></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="section-title">Setelan</div>`;
+    $('#rdForm').onsubmit = (e) => { e.preventDefault(); this.redeem($('#rdCode'), $('#rdErr'), e.submitter || $('#rdForm button')); };
+    $('#edName').onclick = () => this.editName();
+    $('#edPass').onclick = () => this.editPassword();
+    $('#logoutBtn').onclick = () => this.logout();
+    const ga = $('#goAdmin'); if (ga) ga.onclick = () => showView('v-admin');
+    const bp = $('#buyPro'); if (bp) bp.onclick = () => Shop.open();
+    if (window.Shop) Shop.renderCard();
+  },
+
+  async redeem(inp, errEl, btn, after) {
+    const code = inp.value.trim();
+    errEl.classList.add('hidden');
+    if (!code) { inp.focus(); return; }
+    busy(btn, true, '');
+    try {
+      const r = await apiPost('redeem', { token: this.token, code });
+      this.setUser(r.user);
+      const msg = r.days === -1 ? 'Pro selamanya aktif!' : `Pro +${r.days} hari aktif!`;
+      if (after) { busy(btn, false); closeSheet(); toast(msg, 3000); setTimeout(after, 380); return; }
+      inp.value = '';
+      celebrate(msg);
+    } catch (e) { busy(btn, false); errEl.textContent = e.message; errEl.classList.remove('hidden'); return; }
+    busy(btn, false);
+  },
+
+  editName() {
+    const u = this.user;
+    openSheet(`<div class="sheet-head"><h2>Nama tampilan</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
+      <form id="nmF"><input class="input" id="nmI" maxlength="40" value="${esc(u.name || '')}"><div class="err hidden" id="nmE"></div><button class="btn primary block" type="submit">Simpan</button></form>`);
+    $('#nmF').onsubmit = async (e) => {
+      e.preventDefault(); const btn = $('#nmF button'); busy(btn, true, 'Menyimpan…');
+      try { this.setUser(await apiPost('profile', { token: this.token, name: $('#nmI').value })); closeSheet(); toast('Nama disimpan'); }
+      catch (x) { busy(btn, false); $('#nmE').textContent = x.message; $('#nmE').classList.remove('hidden'); }
+    };
+  },
+
+  editPassword() {
+    openSheet(`<div class="sheet-head"><h2>Ganti password</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
+      <form id="pwF"><label class="lbl">Password lama</label><input class="input" id="pwO" type="password" autocomplete="current-password">
+      <label class="lbl">Password baru</label><input class="input" id="pwN" type="password" autocomplete="new-password" placeholder="Minimal 6 karakter">
+      <div class="err hidden" id="pwE"></div><button class="btn primary block" type="submit">Ganti password</button></form>`);
+    $('#pwF').onsubmit = async (e) => {
+      e.preventDefault(); const btn = $('#pwF button'); busy(btn, true, 'Menyimpan…');
+      try { this.setUser(await apiPost('profile', { token: this.token, oldPassword: $('#pwO').value, newPassword: $('#pwN').value })); closeSheet(); toast('Password diganti'); }
+      catch (x) { busy(btn, false); $('#pwE').textContent = x.message; $('#pwE').classList.remove('hidden'); }
+    };
   },
 
   open(mode = 'login', reason = '', after = null) {
     this._after = after;
-    const lg = document.querySelector('.logo svg').outerHTML.replace('<svg', '<svg class="lg"');
     openSheet(`
       <div class="sheet-head"><h2></h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
-      <div class="auth-hero">${lg}<h2 id="aTitle"></h2><p id="aSub"></p></div>
+      <div class="auth-hero">${logoSvg('lg')}<h2 id="aTitle"></h2><p id="aSub"></p></div>
       ${reason ? `<div class="note warn" style="text-align:center;margin-top:12px">${esc(reason)}</div>` : ''}
       <div class="seg auth-tabs" id="aTabs"><button data-v="login">Masuk</button><button data-v="register">Daftar</button></div>
       <form id="aForm" autocomplete="on">
@@ -743,7 +862,7 @@ const Auth = {
       mode = m;
       $$('#aTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
       $('#aTitle').textContent = m === 'login' ? 'Selamat datang kembali' : 'Buat akun Tveis';
-      $('#aSub').textContent = m === 'login' ? 'Masuk untuk membuka semua fitur khusus.' : 'Gratis. Cukup username & password.';
+      $('#aSub').textContent = m === 'login' ? 'Masuk untuk membuka fitur member & Pro.' : 'Gratis. Cukup username & password.';
       $('#aNameRow').classList.toggle('hidden', m === 'login');
       $('#aPass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
       $('#aGo').innerHTML = m === 'login' ? `${I.login} Masuk` : `${I.star} Daftar sekarang`;
@@ -776,15 +895,6 @@ const Auth = {
     setTimeout(() => $('#aUser') && $('#aUser').focus(), 350);
   },
 
-  openAccount() {
-    const u = this.user;
-    openSheet(`<div class="sheet-head"><h2>Akun</h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
-      <div class="card"><div class="acct-head"><div class="big">${esc(this.initial(u))}</div><div><b>${esc(u.name || u.username)}</b><small>@${esc(u.username)} · bergabung ${new Date(u.created).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</small></div></div>
-      <div class="perks">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div></div>
-      <button class="btn block" id="aOut">${I.logout} Keluar</button>`);
-    $('#aOut').onclick = () => { closeSheet(); this.logout(); };
-  },
-
   async logout() {
     const t = this.token;
     this.clear();
@@ -794,16 +904,33 @@ const Auth = {
 
   async verify() {
     if (!this.token || !backendUrl()) return;
-    try { const u = await api('me'); store.set('auth', { token: this.token, user: u }); this.render(); } catch (e) { /* Auth.expired dipanggil otomatis bila token tidak valid */ }
+    try { const u = await api('me'); store.set('auth', { token: this.token, user: u }); if (u.settings) store.set('info', u.settings); this.render(); if (u.admin && u.pendingOrders) toast(`${u.pendingOrders} pesanan menunggu konfirmasi`, 3500); } catch (e) { /* Auth.expired dipanggil otomatis bila token tidak valid */ }
   }
 };
 
-const PRO_PERKS = ['Lihat profil Instagram, TikTok, X, YouTube & lainnya', 'HD-kan gambar & video', 'Video ke MP3', 'Gabung PDF'];
+/* pengumuman dari admin */
+async function loadInfo() {
+  if (!backendUrl()) return;
+  try { store.set('info', await api('info')); renderAnnounce(); } catch {}
+}
+function renderAnnounce() {
+  const info = store.get('info', null), a = info && info.announce, el = $('#announce');
+  if (!a || store.get('annHidden', 0) === a.id) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="announce ${esc(a.type)}">${a.type === 'warn' ? I.info : a.type === 'promo' ? I.gift : I.megaphone}<p>${esc(a.text)}</p><button aria-label="Tutup">${I.x}</button></div>`;
+  $('button', el).onclick = () => { store.set('annHidden', a.id); el.innerHTML = ''; };
+}
 
-function lockCard(title, text) {
+function celebrate(msg) {
+  openSheet(`<div class="lock-card" style="margin:0;box-shadow:none;border:0;background:none"><div class="lk gold">${I.crown}</div><h3>${esc(msg)}</h3>
+    <p>Semua alat Pro sekarang terbuka. Selamat menikmati!</p>
+    <div class="perks gold" style="max-width:340px;margin-left:auto;margin-right:auto">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
+    <button class="btn gold block" onclick="closeSheet()">Mantap</button></div>`);
+}
+
+function lockCard(title, text, perks = MEMBER_PERKS) {
   return `<div class="lock-card"><div class="lk">${I.lock}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>
-    <div class="perks" style="max-width:340px;margin-left:auto;margin-right:auto">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
-    <div class="row" style="margin-top:14px"><button class="btn primary" data-lk="login">${I.login} Masuk</button><button class="btn" data-lk="register">Daftar gratis</button></div></div>`;
+    <div class="perks" style="max-width:360px;margin-left:auto;margin-right:auto">${perks.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
+    <div class="row" style="margin-top:16px;max-width:360px;margin-left:auto;margin-right:auto"><button class="btn primary" data-lk="login">${I.login} Masuk</button><button class="btn" data-lk="register">Daftar gratis</button></div></div>`;
 }
 function bindLockCard(root) { $$('[data-lk]', root).forEach((b) => (b.onclick = () => Auth.open(b.dataset.lk))); }
 
@@ -812,9 +939,27 @@ function requireLogin(featureName, fn) {
   if (Auth.user) return fn();
   Auth.open('login', `"${featureName}" khusus member. Masuk atau daftar gratis dulu.`, fn);
 }
+/* Jalankan fn hanya bila Pro; kalau belum, tawarkan tukar kode hadiah. */
+function requirePro(featureName, fn) {
+  if (Auth.isPro) return fn();
+  if (!Auth.user) return Auth.open('login', `"${featureName}" adalah fitur Pro. Masuk dulu, lalu tukar kode hadiah.`, () => requirePro(featureName, fn));
+  openSheet(`<div class="sheet-head"><h2></h2><button class="icon-btn" onclick="closeSheet()">${I.x}</button></div>
+    <div class="lock-card" style="margin:0;box-shadow:none;border:0;background:none;padding-top:0">
+      <div class="lk gold">${I.crown}</div><h3>${esc(featureName)} khusus Pro</h3>
+      <p>Beli Pro pakai QRIS (ShopeePay, GoPay, DANA, m-banking), atau tukar kode hadiah dari admin.</p>
+      <div class="perks gold" style="max-width:340px;margin-left:auto;margin-right:auto">${PRO_PERKS.map((p) => `<div>${I.okc}${p}</div>`).join('')}</div>
+    </div>
+    <button class="btn gold block" id="upBuy">${I.crown} Lihat harga &amp; beli Pro</button>
+    <label class="lbl">Punya kode hadiah?</label>
+    <form class="redeem" id="upF"><input class="input" id="upC" placeholder="TVEIS-XXXX-XXXX" autocomplete="off" autocapitalize="characters"><button class="btn gold" type="submit">${I.gift}Tukar</button></form>
+    <div class="err hidden" id="upE"></div>`);
+  $('#upBuy').onclick = () => Shop.open();
+  $('#upF').onsubmit = (e) => { e.preventDefault(); Auth.redeem($('#upC'), $('#upE'), $('#upF button'), fn); };
+}
 window.requireLogin = requireLogin;
+window.requirePro = requirePro;
 
-$('#acctBtn').addEventListener('click', () => (Auth.user ? Auth.openAccount() : Auth.open('login')));
+$('#acctBtn').addEventListener('click', () => (Auth.user ? showView('v-acct') : Auth.open('login')));
 
 /* =========================================================
  * SETELAN
@@ -835,7 +980,7 @@ $('#setTest').addEventListener('click', async () => {
 
 async function checkUpdate() {
   const ver = IS_APP && Native.version ? Native.version() : 'web';
-  $('#about').innerHTML = `Tveis ${esc(ver)} · ${IS_APP ? 'Android' : 'Web'}<br>Server: ${backendUrl() ? 'terpasang' : 'belum diatur'}`;
+  $('#about').innerHTML = `Tveis ${esc(ver)} · ${IS_APP ? 'Android' : 'Web'} · ${(window.TOOLS || []).length} alat<br>Server: ${backendUrl() ? 'terpasang' : 'belum diatur'}`;
   if (!IS_APP) return;
   try {
     const r = await httpJson(`https://api.github.com/repos/${REPO}/releases/latest`);
@@ -872,9 +1017,9 @@ window.tveisBack = () => {
   applyTheme(theme);
   renderHistory();
   Auth.render();
-  const v = store.get('view', 'v-dl'); if ($('#' + v)) showView(v);
+  const v = store.get('view', 'v-dl'); showView($('#' + v) ? v : 'v-dl');
   await loadConfig();
-  Auth.verify();
+  Auth.verify().then(() => { if (!Auth.user) loadInfo(); });
   checkUpdate();
   const q = new URLSearchParams(location.search).get('url');
   if (q) window.tveisShared(q);

@@ -6,10 +6,13 @@ Semua tools dalam satu aplikasi — versi **Android (APK)** dan **Web**.
 |---|---|
 | **Unduh** | Video, foto, dan audio tanpa watermark dari TikTok, Douyin, Instagram (post/reel), YouTube*, X/Twitter, Facebook, Pinterest, Threads, Reddit. Bisa "Bagikan" link langsung dari aplikasi sosmed ke Tveis. |
 | **Profil** | Lihat profil publik Instagram, TikTok, X, YouTube, GitHub, Reddit cukup dengan username (tanpa login): foto profil HD, bio, pengikut, postingan terbaru. |
-| **Gambar** | Kompres, HD-kan (perbesar 2–4× + pertajam), ubah format/ukuran, hapus metadata GPS. |
-| **Video & audio** | Kompres video, HD-kan video (720p/1080p/2K + pertajam), video → MP3, thumbnail YouTube. |
-| **PDF** | Kompres PDF (3 tingkat), gabung PDF, gambar → PDF. |
-| **Lainnya** | Pembuat QR code. |
+| **Gambar** | Kompres, HD-kan (perbesar 2–4× + pertajam), potong & putar, ubah format/ukuran, watermark, kolase, palet warna, hapus metadata GPS. |
+| **Video & audio** | Kompres video, HD-kan video (720p/1080p/2K + pertajam), potong video, video → MP3, potong audio / nada dering, thumbnail YouTube. |
+| **PDF** | Kompres PDF (3 tingkat), gabung, pisah, atur halaman (putar/hapus), PDF → gambar, gambar → PDF. |
+| **Teks & lainnya** | Buat & pindai QR code, pembuat password, alat teks (hitung kata, ubah huruf), gambar ⇄ Base64. |
+| **Akun** | Daftar/masuk, dashboard paket (Gratis/Pro), tukar kode hadiah, ubah nama & password. |
+| **Beli Pro (QRIS)** | Pilih paket → bayar QRIS bernominal unik (ShopeePay, GoPay, OVO, DANA, m-banking) → ketuk "Saya sudah bayar" → Pro aktif begitu admin konfirmasi. Ada flash sale dengan hitung mundur. |
+| **Admin** | Konfirmasi pembayaran & pendapatan, atur harga paket + flash sale + QRIS, statistik pengguna, hadiahkan Pro (7 hari–selamanya), kode hadiah, promo Pro untuk semua, pengumuman, nonaktifkan/reset/hapus akun, log aktivitas. |
 
 Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke mana pun.
 
@@ -28,6 +31,25 @@ Semua alat gambar/video/PDF diproses **di perangkat**, file tidak diunggah ke ma
 5. Salin **Web app URL** (berakhiran `/exec`).
 6. Tempel URL itu ke `config.json` di repo ini pada `"backendUrl"` (edit lewat web GitHub). Semua HP & web langsung memakai URL baru tanpa build ulang.
    Atau isi manual di aplikasi: **Setelan → URL server → Tes koneksi**.
+
+7. **Jadikan dirimu admin**: di Apps Script buka **Project Settings → Script properties → Add script property**, isi `ADMINS` = username Tveis kamu (pisahkan koma untuk beberapa admin). Masuk ulang di aplikasi → menu **Admin** muncul.
+
+8. Jalankan lagi fungsi **`tesIzin`** sekali dan izinkan akses email, supaya kamu dapat email setiap ada pembeli yang bilang sudah bayar. (Opsional: Script property `ADMIN_EMAIL` untuk alamat lain.)
+
+### Pembayaran QRIS
+
+QRIS statis tidak mengirim notifikasi ke server, jadi Tveis memakai **nominal unik**: tiap pesanan = harga paket + kode 1–499 (mis. Rp15.000 → Rp15.137), dan aplikasi membuat **QRIS dinamis** dengan nominal itu sudah terisi. Pembeli bayar → ketuk "Saya sudah bayar" → kamu dapat email + tanda merah di menu Admin → cocokkan nominal di mutasi ShopeePay → **Admin → Pembayaran → Konfirmasi lunas** → Pro langsung aktif dan layar pembeli terbuka otomatis. Pesanan tanpa klaim bayar kedaluwarsa setelah 24 jam. Harga, flash sale, dan QRIS diatur di **Admin → Harga & flash sale**.
+
+### Paket akun
+
+| Paket | Cara dapat | Isi |
+|---|---|---|
+| Tamu | tanpa login | Unduh sosmed + alat dasar |
+| Member (gratis) | daftar | + Lihat profil publik, tukar kode hadiah |
+| Pro | beli lewat QRIS, hadiah admin, kode hadiah, promo, atau Pro sambutan | + HD gambar/video, potong video & audio, MP3, kolase, gabung PDF |
+| Admin | Script property `ADMINS` atau dijadikan admin oleh admin lain | Selalu Pro + dashboard admin |
+
+Data akun, kode, dan pengaturan disimpan di Script Properties (batas ±500 KB ≈ ±1.000 akun). Pengecekan Pro untuk alat dilakukan di aplikasi (alat berjalan di perangkat); fitur server seperti "Profil" dicek di server.
 
 > Setiap kali mengubah `Code.gs`, pilih **Deploy → Manage deployments → Edit → Version: New version**, supaya URL tetap sama.
 

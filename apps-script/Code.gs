@@ -14,15 +14,22 @@
  *   ?action=stalk&platform=instagram|tiktok|twitter|youtube|github|reddit&username=<nama>
  *   ?action=img&url=<link gambar>     -> data URI base64 (untuk gambar yang diblokir hotlink)
  *   POST {action:'register'|'login', username, password[, name]} -> { token, user }
- *   ?action=me&token=...  |  ?action=logout&token=...
+ *   ?action=me&token=...  |  ?action=logout&token=...  |  ?action=info
+ *   POST {action:'redeem', token, code}          -> tukar kode hadiah Pro
+ *   POST {action:'profile', token, name | oldPassword,newPassword}
+ *   POST {action:'admin', token, op, ...}         -> dashboard admin (lihat admin_)
+ *   ?action=shop  |  POST order / orders / orderPaid / orderCancel  |  ?action=orderStatus -> beli Pro (QRIS)
  *   'stalk' wajib token (fitur khusus member)
+ *
+ * ADMIN: Project Settings → Script properties → tambahkan
+ *   ADMINS = username_kamu      (pisahkan dengan koma untuk beberapa admin)
  *
  * Opsional (Project Settings → Script properties):
  *   COBALT_INSTANCES = https://cobalt.domainmu.com|APIKEY, https://lain.com
  *   (instance cobalt milikmu sendiri untuk YouTube, SoundCloud, Vimeo, Twitch, dll)
  */
 
-var VERSION = '1.2.0';
+var VERSION = '2.1.0';
 var CONFIG_URL = 'https://raw.githubusercontent.com/affanndi/tveis/main/config.json';
 var UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 var UA_MOBILE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -44,13 +51,23 @@ function handle_(p, isPost) {
   try {
     switch (p.action) {
       case 'ping': out = { ok: true, data: { name: 'tveis', version: VERSION, time: new Date().toISOString() } }; break;
+      case 'info': out = { ok: true, data: publicSettings_() }; break;
       case 'download': out = { ok: true, data: download_(p.url, p.mode || 'video') }; break;
-      case 'stalk': requireUser_(p.token); out = { ok: true, data: stalk_(p.platform, p.username) }; break;
+      case 'stalk': touch_(requireUser_(p.token)); out = { ok: true, data: stalk_(p.platform, p.username) }; break;
       case 'img': out = { ok: true, data: imgProxy_(p.url) }; break;
       case 'register': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: register_(p.username, p.password, p.name) }; break;
       case 'login': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: login_(p.username, p.password) }; break;
-      case 'me': out = { ok: true, data: publicUser_(requireUser_(p.token)) }; break;
+      case 'me': out = { ok: true, data: publicUser_(touch_(requireUser_(p.token))) }; break;
       case 'logout': logout_(p.token); out = { ok: true, data: true }; break;
+      case 'redeem': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: redeem_(requireUser_(p.token), p.code) }; break;
+      case 'profile': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: updateProfile_(requireUser_(p.token), p) }; break;
+      case 'shop': out = { ok: true, data: shopPublic_() }; break;
+      case 'order': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: createOrder_(requireUser_(p.token), p.planId) }; break;
+      case 'orders': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: myOrders_(requireUser_(p.token)) }; break;
+      case 'orderStatus': out = { ok: true, data: orderStatus_(requireUser_(p.token), p.id) }; break;
+      case 'orderPaid': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: claimOrder_(requireUser_(p.token), p.id) }; break;
+      case 'orderCancel': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: cancelOrder_(requireUser_(p.token), p.id) }; break;
+      case 'admin': if (!isPost) throw new Error('Gunakan POST'); out = { ok: true, data: admin_(requireAdmin_(p.token), p) }; break;
       default: out = { ok: false, error: 'Action tidak dikenal' };
     }
   } catch (err) {
@@ -62,6 +79,13 @@ function handle_(p, isPost) {
 
 /* ============================================================
  * AKUN (disimpan di Script Properties, password di-hash + salt)
+ *
+ * Paket akun:
+ *   - member : gratis, cukup daftar
+ *   - Pro    : diberikan admin (hadiah) atau lewat kode hadiah
+ *   - admin  : otomatis Pro + akses dashboard admin
+ * Jadikan dirimu admin: Project Settings → Script properties →
+ *   ADMINS = username_kamu   (pisahkan koma untuk beberapa admin)
  * ============================================================ */
 var TOKEN_DAYS = 30;
 
@@ -81,8 +105,44 @@ function cleanUsername_(u) {
   return u;
 }
 
+function getUser_(u) { var raw = props_().getProperty('user_' + u); return raw ? JSON.parse(raw) : null; }
+function saveUser_(user) { props_().setProperty('user_' + user.username, JSON.stringify(user)); }
+
+function adminList_() {
+  return String(props_().getProperty('ADMINS') || '').toLowerCase().split(',').map(function (s) { return s.trim(); }).filter(String);
+}
+function isAdmin_(user) { return !!user && (user.role === 'admin' || adminList_().indexOf(user.username) >= 0); }
+
+function settings_() {
+  try { return JSON.parse(props_().getProperty('tveis_settings') || '{}'); } catch (e) { return {}; }
+}
+function saveSettings_(s) { props_().setProperty('tveis_settings', JSON.stringify(s)); }
+function publicSettings_() {
+  var s = settings_();
+  var fl = shop_().flash;
+  return { announce: s.announce || null, promoUntil: s.promoUntil && s.promoUntil > Date.now() ? s.promoUntil : 0, version: VERSION,
+    shopOn: shop_().enabled !== false, flash: flashActive_(fl) ? { label: fl.label, until: fl.until } : null };
+}
+
+/* Pro aktif? proUntil: 0 = tidak, -1 = selamanya, angka = sampai waktu itu (ms) */
+function proState_(user) {
+  if (isAdmin_(user)) return { pro: true, until: -1, source: 'admin' };
+  var now = Date.now(), pu = Number(user.proUntil || 0);
+  if (pu === -1 || pu > now) return { pro: true, until: pu, source: user.proSource || 'hadiah' };
+  var s = settings_();
+  if (s.promoUntil && s.promoUntil > now) return { pro: true, until: s.promoUntil, source: 'promo' };
+  return { pro: false, until: 0, source: '' };
+}
+
 function publicUser_(user) {
-  return { username: user.username, name: user.name || user.username, created: user.created, role: user.role || 'member' };
+  var ps = proState_(user);
+  return {
+    username: user.username, name: user.name || user.username, created: user.created,
+    role: isAdmin_(user) ? 'admin' : 'member', admin: isAdmin_(user),
+    pro: ps.pro, proUntil: ps.until, proSource: ps.source,
+    redeemed: (user.redeemed || []).length, settings: publicSettings_(),
+    pendingOrders: isAdmin_(user) ? countPending_() : 0
+  };
 }
 
 function newToken_(username) {
@@ -95,13 +155,16 @@ function register_(username, password, name) {
   var u = cleanUsername_(username);
   password = String(password || '');
   if (password.length < 6) throw new Error('Password minimal 6 karakter');
+  if (settings_().closed) throw new Error('Pendaftaran akun baru sedang ditutup admin.');
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     if (props_().getProperty('user_' + u)) throw new Error('Username sudah dipakai');
     var salt = Utilities.getUuid();
-    var user = { username: u, name: String(name || u).slice(0, 40), salt: salt, hash: hash_(password, salt), created: new Date().toISOString() };
-    props_().setProperty('user_' + u, JSON.stringify(user));
+    var user = { username: u, name: String(name || u).slice(0, 40), salt: salt, hash: hash_(password, salt), created: new Date().toISOString(), lastSeen: Date.now(), proUntil: 0 };
+    var s = settings_();
+    if (s.welcomeDays > 0) { user.proUntil = Date.now() + s.welcomeDays * 864e5; user.proSource = 'sambutan'; }
+    saveUser_(user);
     return { token: newToken_(u), user: publicUser_(user) };
   } finally { lock.releaseLock(); }
 }
@@ -111,13 +174,14 @@ function login_(username, password) {
   var cache = CacheService.getScriptCache();
   var tries = Number(cache.get('try_' + u) || 0);
   if (tries >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi 10 menit lagi.');
-  var raw = props_().getProperty('user_' + u);
-  var user = raw ? JSON.parse(raw) : null;
+  var user = getUser_(u);
   if (!user || hash_(String(password || ''), user.salt) !== user.hash) {
     cache.put('try_' + u, String(tries + 1), 600);
     throw new Error('Username atau password salah');
   }
+  if (user.banned) throw new Error('Akun ini dinonaktifkan admin.');
   cache.remove('try_' + u);
+  user.lastSeen = Date.now(); saveUser_(user);
   return { token: newToken_(u), user: publicUser_(user) };
 }
 
@@ -129,13 +193,279 @@ function requireUser_(token) {
     if (raw) props_().deleteProperty('tok_' + token);
     throw new Error('LOGIN_REQUIRED: Sesi berakhir. Silakan masuk lagi.');
   }
-  var user = props_().getProperty('user_' + t.u);
+  var user = getUser_(t.u);
   if (!user) throw new Error('LOGIN_REQUIRED: Akun tidak ditemukan.');
-  return JSON.parse(user);
+  if (user.banned) { props_().deleteProperty('tok_' + token); throw new Error('LOGIN_REQUIRED: Akun ini dinonaktifkan admin.'); }
+  return user;
+}
+
+function requireAdmin_(token) {
+  var user = requireUser_(token);
+  if (!isAdmin_(user)) throw new Error('Khusus admin.');
+  return user;
+}
+
+/* catat "terakhir aktif" paling sering sejam sekali supaya hemat tulis */
+function touch_(user) {
+  if (!user.lastSeen || Date.now() - user.lastSeen > 36e5) { user.lastSeen = Date.now(); saveUser_(user); }
+  return user;
 }
 
 function logout_(token) {
   if (token) props_().deleteProperty('tok_' + token);
+}
+
+function updateProfile_(user, p) {
+  if (p.name != null) user.name = String(p.name).trim().slice(0, 40) || user.username;
+  if (p.newPassword) {
+    if (hash_(String(p.oldPassword || ''), user.salt) !== user.hash) throw new Error('Password lama salah');
+    if (String(p.newPassword).length < 6) throw new Error('Password baru minimal 6 karakter');
+    user.salt = Utilities.getUuid(); user.hash = hash_(String(p.newPassword), user.salt);
+  }
+  saveUser_(user);
+  return publicUser_(user);
+}
+
+/* ---------- kode hadiah ---------- */
+var CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function randCode_(prefix) {
+  var s = '';
+  for (var i = 0; i < 8; i++) s += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
+  return (prefix || 'TVEIS') + '-' + s.slice(0, 4) + '-' + s.slice(4);
+}
+function normCode_(c) { return String(c || '').trim().toUpperCase().replace(/\s+/g, ''); }
+
+function addPro_(user, days, source) {
+  if (days === -1) { user.proUntil = -1; }
+  else {
+    var base = Number(user.proUntil || 0);
+    if (base === -1) return user;
+    if (base < Date.now()) base = Date.now();
+    user.proUntil = base + days * 864e5;
+  }
+  user.proSource = source;
+  return user;
+}
+
+function redeem_(user, code) {
+  code = normCode_(code);
+  if (!code) throw new Error('Masukkan kode hadiah');
+  var cache = CacheService.getScriptCache();
+  var tries = Number(cache.get('rd_' + user.username) || 0);
+  if (tries >= 8) throw new Error('Terlalu banyak percobaan. Coba lagi 10 menit lagi.');
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var raw = props_().getProperty('code_' + code);
+    if (!raw) { cache.put('rd_' + user.username, String(tries + 1), 600); throw new Error('Kode tidak ditemukan'); }
+    var c = JSON.parse(raw);
+    if (c.expires && c.expires < Date.now()) throw new Error('Kode sudah kedaluwarsa');
+    if (c.used >= c.maxUses) throw new Error('Kode sudah habis dipakai');
+    if ((c.usedBy || []).indexOf(user.username) >= 0) throw new Error('Kamu sudah memakai kode ini');
+    user = getUser_(user.username);
+    addPro_(user, c.days, 'kode');
+    user.redeemed = (user.redeemed || []).concat([code]).slice(-30);
+    saveUser_(user);
+    c.used++; c.usedBy = (c.usedBy || []).concat([user.username]).slice(-200);
+    props_().setProperty('code_' + code, JSON.stringify(c));
+    log_(user.username, 'redeem', user.username, code + ' (' + (c.days === -1 ? 'selamanya' : c.days + ' hari') + ')');
+    return { user: publicUser_(user), days: c.days };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- log admin ---------- */
+function log_(by, action, target, detail) {
+  var list = [];
+  try { list = JSON.parse(props_().getProperty('tveis_log') || '[]'); } catch (e) {}
+  list.unshift({ t: Date.now(), by: by, a: action, target: target || '', d: detail || '' });
+  props_().setProperty('tveis_log', JSON.stringify(list.slice(0, 60)));
+}
+
+/* ============================================================
+ * DASHBOARD ADMIN — POST {action:'admin', token, op, ...}
+ * ============================================================ */
+function allUsers_() {
+  var all = props_().getProperties(), out = [];
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('user_') !== 0) return;
+    try { out.push(JSON.parse(all[k])); } catch (e) {}
+  });
+  return { users: out, props: all };
+}
+
+function adminRow_(u) {
+  var ps = proState_(u);
+  return { username: u.username, name: u.name || u.username, created: u.created, lastSeen: u.lastSeen || 0,
+    admin: isAdmin_(u), adminLocked: adminList_().indexOf(u.username) >= 0, banned: !!u.banned,
+    pro: ps.pro, proUntil: ps.until, proSource: ps.source, personalPro: Number(u.proUntil || 0) };
+}
+
+function admin_(me, p) {
+  var op = String(p.op || '');
+  var now = Date.now();
+  var target = function () {
+    var u = getUser_(cleanUsername_(p.username));
+    if (!u) throw new Error('Akun @' + p.username + ' tidak ditemukan');
+    return u;
+  };
+  switch (op) {
+    case 'stats': {
+      var a = allUsers_(), users = a.users, props = a.props;
+      var day = 864e5, days = [];
+      for (var i = 13; i >= 0; i--) {
+        var d0 = new Date(now - i * day); d0.setHours(0, 0, 0, 0);
+        days.push({ d: d0.getTime(), n: 0 });
+      }
+      var c = { total: users.length, pro: 0, admin: 0, banned: 0, new7: 0, active7: 0, active1: 0 };
+      users.forEach(function (u) {
+        var ps = proState_(u);
+        if (ps.pro && ps.source !== 'promo' && !isAdmin_(u)) c.pro++;
+        if (isAdmin_(u)) c.admin++;
+        if (u.banned) c.banned++;
+        var cr = Date.parse(u.created) || 0;
+        if (now - cr < 7 * day) c.new7++;
+        if (u.lastSeen && now - u.lastSeen < 7 * day) c.active7++;
+        if (u.lastSeen && now - u.lastSeen < day) c.active1++;
+        for (var j = days.length - 1; j >= 0; j--) if (cr >= days[j].d) { days[j].n++; break; }
+      });
+      var codes = 0, tokens = 0, bytes = 0;
+      Object.keys(props).forEach(function (k) {
+        bytes += k.length + String(props[k]).length;
+        if (k.indexOf('code_') === 0) { try { var cc = JSON.parse(props[k]); if (cc.used < cc.maxUses && !(cc.expires && cc.expires < now)) codes++; } catch (e) {} }
+        if (k.indexOf('tok_') === 0) tokens++;
+      });
+      c.codes = codes; c.tokens = tokens; c.orders = countPending_();
+      return { counts: c, signups: days, storage: { used: bytes, limit: 500000 }, settings: settings_(), recent: users.sort(function (x, y) { return (Date.parse(y.created) || 0) - (Date.parse(x.created) || 0); }).slice(0, 5).map(adminRow_) };
+    }
+    case 'users': {
+      var q = String(p.q || '').toLowerCase().trim(), f = String(p.filter || 'all');
+      var list = allUsers_().users.map(adminRow_).filter(function (u) {
+        if (q && u.username.indexOf(q) < 0 && String(u.name).toLowerCase().indexOf(q) < 0) return false;
+        if (f === 'pro') return u.pro && u.proSource !== 'promo' && !u.admin;
+        if (f === 'free') return !u.pro || u.proSource === 'promo';
+        if (f === 'admin') return u.admin;
+        if (f === 'banned') return u.banned;
+        return true;
+      });
+      list.sort(function (x, y) { return (y.lastSeen || 0) - (x.lastSeen || 0); });
+      return { total: list.length, users: list.slice(0, 300) };
+    }
+    case 'gift': {
+      var u = target(), days = Number(p.days);
+      if (days === 0) { u.proUntil = 0; u.proSource = ''; log_(me.username, 'cabut Pro', u.username, ''); }
+      else if (days === -1 || days > 0) { addPro_(u, days, 'hadiah'); log_(me.username, 'hadiah Pro', u.username, days === -1 ? 'selamanya' : days + ' hari'); }
+      else throw new Error('Jumlah hari tidak valid');
+      if (p.note) u.giftNote = String(p.note).slice(0, 120);
+      saveUser_(u);
+      return adminRow_(u);
+    }
+    case 'giftAll': {
+      var dd = Number(p.days);
+      if (!(dd > 0 && dd <= 3650)) throw new Error('Jumlah hari tidak valid');
+      var n = 0, lock = LockService.getScriptLock(); lock.waitLock(20000);
+      try {
+        allUsers_().users.forEach(function (x) { if (x.banned) return; addPro_(x, dd, 'hadiah'); saveUser_(x); n++; });
+      } finally { lock.releaseLock(); }
+      log_(me.username, 'hadiah Pro massal', n + ' akun', dd + ' hari');
+      return { count: n };
+    }
+    case 'role': {
+      var r = target();
+      if (r.username === me.username) throw new Error('Tidak bisa mengubah peranmu sendiri');
+      if (adminList_().indexOf(r.username) >= 0) throw new Error('Admin ini diatur lewat Script property ADMINS');
+      r.role = p.role === 'admin' ? 'admin' : 'member';
+      saveUser_(r); log_(me.username, r.role === 'admin' ? 'jadikan admin' : 'cabut admin', r.username, '');
+      return adminRow_(r);
+    }
+    case 'ban': {
+      var b = target();
+      if (b.username === me.username) throw new Error('Tidak bisa menonaktifkan akunmu sendiri');
+      if (isAdmin_(b)) throw new Error('Cabut status admin dulu');
+      b.banned = p.banned === true || p.banned === 'true';
+      saveUser_(b);
+      if (b.banned) revokeTokens_(b.username);
+      log_(me.username, b.banned ? 'nonaktifkan' : 'aktifkan', b.username, '');
+      return adminRow_(b);
+    }
+    case 'resetPassword': {
+      var rp = target(), np = String(p.password || '');
+      if (np.length < 6) throw new Error('Password minimal 6 karakter');
+      rp.salt = Utilities.getUuid(); rp.hash = hash_(np, rp.salt); saveUser_(rp);
+      revokeTokens_(rp.username);
+      log_(me.username, 'reset password', rp.username, '');
+      return adminRow_(rp);
+    }
+    case 'deleteUser': {
+      var du = target();
+      if (du.username === me.username || isAdmin_(du)) throw new Error('Akun admin tidak bisa dihapus');
+      revokeTokens_(du.username);
+      props_().deleteProperty('user_' + du.username);
+      log_(me.username, 'hapus akun', du.username, '');
+      return true;
+    }
+    case 'codes': {
+      var all = props_().getProperties(), codes = [];
+      Object.keys(all).forEach(function (k) { if (k.indexOf('code_') === 0) { try { codes.push(JSON.parse(all[k])); } catch (e) {} } });
+      codes.sort(function (x, y) { return y.created - x.created; });
+      return codes.slice(0, 200);
+    }
+    case 'codeCreate': {
+      var cd = Number(p.days), max = Math.max(1, Math.min(10000, Number(p.maxUses) || 1)), cnt = Math.max(1, Math.min(50, Number(p.count) || 1));
+      if (!(cd === -1 || (cd > 0 && cd <= 3650))) throw new Error('Jumlah hari tidak valid');
+      var prefix = String(p.prefix || 'TVEIS').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'TVEIS';
+      var exp = Number(p.expiresDays) > 0 ? now + Number(p.expiresDays) * 864e5 : 0;
+      var made = [];
+      for (var k = 0; k < cnt; k++) {
+        var code = p.custom && cnt === 1 ? normCode_(p.custom) : randCode_(prefix);
+        if (!/^[A-Z0-9-]{4,32}$/.test(code)) throw new Error('Kode hanya boleh huruf, angka, dan tanda -');
+        if (props_().getProperty('code_' + code)) { if (p.custom) throw new Error('Kode sudah ada'); k--; continue; }
+        var obj = { code: code, days: cd, maxUses: max, used: 0, usedBy: [], created: now, by: me.username, note: String(p.note || '').slice(0, 80), expires: exp };
+        props_().setProperty('code_' + code, JSON.stringify(obj));
+        made.push(obj);
+      }
+      log_(me.username, 'buat kode', made.length + ' kode', (cd === -1 ? 'selamanya' : cd + ' hari') + ' × ' + max + ' pakai');
+      return made;
+    }
+    case 'codeDelete': {
+      var del = normCode_(p.code);
+      props_().deleteProperty('code_' + del);
+      log_(me.username, 'hapus kode', del, '');
+      return true;
+    }
+    case 'settings': {
+      var s = settings_();
+      if (p.announce !== undefined) {
+        var txt = String(p.announce || '').trim().slice(0, 280);
+        s.announce = txt ? { text: txt, type: ['info', 'promo', 'warn'].indexOf(p.announceType) >= 0 ? p.announceType : 'info', id: now } : null;
+      }
+      if (p.promoDays !== undefined) {
+        var pd = Number(p.promoDays);
+        s.promoUntil = pd > 0 ? now + pd * 864e5 : 0;
+        log_(me.username, pd > 0 ? 'Pro gratis untuk semua' : 'akhiri promo', 'semua', pd > 0 ? pd + ' hari' : '');
+      }
+      if (p.welcomeDays !== undefined) s.welcomeDays = Math.max(0, Math.min(365, Number(p.welcomeDays) || 0));
+      if (p.closed !== undefined) s.closed = p.closed === true || p.closed === 'true';
+      saveSettings_(s);
+      return s;
+    }
+    case 'log': {
+      try { return JSON.parse(props_().getProperty('tveis_log') || '[]'); } catch (e) { return []; }
+    }
+    case 'cleanup': return { removed: bersihkanToken() + bersihkanPesanan_() };
+    case 'orders': return adminOrders_(String(p.filter || 'pending'));
+    case 'orderConfirm': return confirmOrder_(me, p.id);
+    case 'orderReject': return rejectOrder_(me, p.id, p.reason);
+    case 'shopGet': return shop_();
+    case 'shopSave': return saveShop_(me, p);
+    default: throw new Error('Operasi admin tidak dikenal');
+  }
+}
+
+function revokeTokens_(username) {
+  var all = props_().getProperties();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('tok_') !== 0) return;
+    try { if (JSON.parse(all[k]).u === username) props_().deleteProperty(k); } catch (e) {}
+  });
 }
 
 /* Jalankan manual dari editor sesekali untuk membersihkan token kedaluwarsa. */
@@ -146,6 +476,237 @@ function bersihkanToken() {
     try { if (JSON.parse(all[k]).exp < now) { props_().deleteProperty(k); n++; } } catch (e) {}
   });
   Logger.log('Token dihapus: ' + n);
+  return n;
+}
+
+/* hapus pesanan batal/kedaluwarsa/ditolak yang lebih tua dari 7 hari */
+function bersihkanPesanan_() {
+  var n = 0, lim = Date.now() - 7 * 864e5;
+  allOrders_().forEach(function (o) { if (o.status !== 'paid' && o.status !== 'pending' && o.created < lim) { props_().deleteProperty('order_' + o.id); n++; } });
+  return n;
+}
+
+/* Lihat semua username terdaftar (untuk mengisi ADMINS). Jalankan dari editor. */
+function daftarAkun() {
+  allUsers_().users.forEach(function (u) { Logger.log(u.username + '  —  ' + (u.name || '') + (isAdmin_(u) ? '  [admin]' : '')); });
+}
+
+
+/* ============================================================
+ * TOKO: beli Pro dengan QRIS (nominal unik + konfirmasi admin)
+ * ------------------------------------------------------------
+ * Alur: pengguna pilih paket → server membuat pesanan dengan
+ * nominal unik (mis. 15.000 + 137 = Rp15.137) → aplikasi membuat
+ * QRIS dinamis bernominal itu → pengguna bayar & ketuk "Sudah bayar"
+ * → admin cek mutasi ShopeePay, ketuk Konfirmasi → Pro aktif.
+ * ============================================================ */
+var ORDER_HOURS = 24;
+var QRIS_DEFAULT = '00020101021126610016ID.CO.SHOPEE.WWW01189360091800227233600208227233600303UMI51440014ID.CO.QRIS.WWW0215ID10264826637170303UMI5204565153033605802ID5910affanstore6007CILACAP61055325362070703A016304F3D6';
+var PLANS_DEFAULT = [
+  { id: 'p7', name: 'Pro 7 hari', days: 7, price: 5000, flashPrice: 3000 },
+  { id: 'p30', name: 'Pro 30 hari', days: 30, price: 15000, flashPrice: 10000, best: true },
+  { id: 'p90', name: 'Pro 3 bulan', days: 90, price: 35000, flashPrice: 25000 },
+  { id: 'plife', name: 'Pro selamanya', days: -1, price: 75000, flashPrice: 50000 }
+];
+
+function shop_() {
+  var s = {};
+  try { s = JSON.parse(props_().getProperty('tveis_shop') || '{}'); } catch (e) {}
+  if (!s.plans) s.plans = PLANS_DEFAULT;
+  if (!s.qris) s.qris = QRIS_DEFAULT;
+  if (!s.flash) s.flash = { on: false, label: 'Flash sale', until: 0 };
+  if (s.enabled === undefined) s.enabled = true;
+  if (s.notify === undefined) s.notify = true;
+  return s;
+}
+function flashActive_(f) { return !!(f && f.on && (!f.until || f.until > Date.now()) && (!f.start || f.start <= Date.now())); }
+function planPrice_(plan, shop) {
+  if (flashActive_(shop.flash) && plan.flashPrice > 0 && plan.flashPrice < plan.price) return { price: plan.flashPrice, normal: plan.price, flash: true };
+  return { price: plan.price, normal: plan.price, flash: false };
+}
+function shopPublic_() {
+  var sh = shop_(), fa = flashActive_(sh.flash);
+  return {
+    enabled: sh.enabled !== false,
+    flash: fa ? { label: sh.flash.label || 'Flash sale', until: sh.flash.until || 0 } : null,
+    plans: sh.plans.filter(function (p) { return !p.hidden; }).map(function (p) {
+      var pr = planPrice_(p, sh);
+      return { id: p.id, name: p.name, days: p.days, price: pr.price, normal: pr.normal, flash: pr.flash, best: !!p.best, desc: p.desc || '' };
+    }),
+    merchant: tlv_(sh.qris)['59'] || '',
+    hours: ORDER_HOURS
+  };
+}
+
+/* baca TLV level atas QRIS: { '00': '01', '59': 'affanstore', ... } */
+function tlv_(s) {
+  var o = {}, i = 0;
+  s = String(s || '');
+  while (i + 4 <= s.length) { var tag = s.substr(i, 2), len = parseInt(s.substr(i + 2, 2), 10); if (isNaN(len)) break; o[tag] = s.substr(i + 4, len); i += 4 + len; }
+  return o;
+}
+
+function getOrder_(id) { var raw = props_().getProperty('order_' + id); return raw ? JSON.parse(raw) : null; }
+function saveOrder_(o) { props_().setProperty('order_' + o.id, JSON.stringify(o)); }
+function allOrders_() {
+  var all = props_().getProperties(), out = [], now = Date.now();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('order_') !== 0) return;
+    try { var o = JSON.parse(all[k]); if (o.status === 'pending' && o.expires < now && !o.claimed) o.status = 'expired'; out.push(o); } catch (e) {}
+  });
+  out.sort(function (a, b) { return b.created - a.created; });
+  return out;
+}
+function countPending_() {
+  var all = props_().getProperties(), n = 0, now = Date.now();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('order_') !== 0) return;
+    try { var o = JSON.parse(all[k]); if (o.status === 'pending' && (o.claimed || o.expires > now)) n++; } catch (e) {}
+  });
+  return n;
+}
+function publicOrder_(o, sh) {
+  var now = Date.now();
+  var st = o.status === 'pending' && o.expires < now && !o.claimed ? 'expired' : o.status;
+  return { id: o.id, plan: o.planName, days: o.days, amount: o.amount, base: o.base, unique: o.unique, normal: o.normal, flash: o.flash,
+    status: st, claimed: !!o.claimed, created: o.created, expires: o.expires, paidAt: o.paidAt || 0, reason: o.reason || '',
+    qris: st === 'pending' ? (sh || shop_()).qris : '' };
+}
+
+function createOrder_(user, planId) {
+  var sh = shop_();
+  if (sh.enabled === false) throw new Error('Pembelian Pro sedang ditutup sementara.');
+  var plan = sh.plans.filter(function (p) { return p.id === planId && !p.hidden; })[0];
+  if (!plan) throw new Error('Paket tidak ditemukan');
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var list = allOrders_(), now = Date.now(), pr = planPrice_(plan, sh);
+    // pakai lagi pesanan yang masih menunggu untuk paket & harga yang sama
+    var mine = list.filter(function (o) { return o.username === user.username && o.status === 'pending' && !o.claimed && o.expires > now; });
+    for (var i = 0; i < mine.length; i++) if (mine[i].planId === plan.id && mine[i].base === pr.price) return publicOrder_(mine[i], sh);
+    if (mine.length >= 3) throw new Error('Masih ada 3 pesanan menunggu pembayaran. Selesaikan atau batalkan dulu.');
+    // nominal unik 1–499 yang belum dipakai pesanan lain yang masih aktif
+    var used = {};
+    list.forEach(function (o) { if (o.status === 'pending') used[o.amount] = 1; });
+    var unique = 0;
+    for (var t = 0; t < 60; t++) { var u = 1 + Math.floor(Math.random() * 499); if (!used[pr.price + u]) { unique = u; break; } }
+    if (!unique) throw new Error('Sedang banyak pesanan, coba lagi sebentar.');
+    var id = 'TV' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyMMdd') + randCode_('X').slice(2, 6) + randCode_('X').slice(7, 8);
+    var o = { id: id, username: user.username, planId: plan.id, planName: plan.name, days: plan.days, base: pr.price, normal: pr.normal, flash: pr.flash,
+      unique: unique, amount: pr.price + unique, status: 'pending', created: now, expires: now + ORDER_HOURS * 36e5 };
+    saveOrder_(o);
+    return publicOrder_(o, sh);
+  } finally { lock.releaseLock(); }
+}
+
+function ownOrder_(user, id) {
+  var o = getOrder_(String(id || ''));
+  if (!o || o.username !== user.username) throw new Error('Pesanan tidak ditemukan');
+  return o;
+}
+function myOrders_(user) {
+  var sh = shop_();
+  return allOrders_().filter(function (o) { return o.username === user.username; }).slice(0, 20).map(function (o) { return publicOrder_(o, sh); });
+}
+function orderStatus_(user, id) {
+  var o = ownOrder_(user, id);
+  return { order: publicOrder_(o), user: o.status === 'paid' ? publicUser_(getUser_(user.username)) : null };
+}
+function claimOrder_(user, id) {
+  var o = ownOrder_(user, id);
+  if (o.status !== 'pending') throw new Error('Pesanan ini sudah ' + o.status);
+  if (o.expires < Date.now() && !o.claimed) throw new Error('Pesanan sudah kedaluwarsa. Buat pesanan baru.');
+  if (!o.claimed) {
+    o.claimed = true; o.claimedAt = Date.now(); saveOrder_(o);
+    notifyAdmin_(o);
+  }
+  return publicOrder_(o);
+}
+function cancelOrder_(user, id) {
+  var o = ownOrder_(user, id);
+  if (o.status !== 'pending') throw new Error('Pesanan ini sudah ' + o.status);
+  o.status = 'cancelled'; saveOrder_(o);
+  return publicOrder_(o);
+}
+
+function notifyAdmin_(o) {
+  if (shop_().notify === false) return;
+  try {
+    var to = props_().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
+    if (!to) return;
+    MailApp.sendEmail(to, 'Tveis: pesanan ' + o.id + ' Rp' + o.amount.toLocaleString('id-ID') + ' menunggu konfirmasi',
+      '@' + o.username + ' bilang sudah membayar ' + o.planName + '.\n\nNominal yang harus masuk: Rp' + o.amount.toLocaleString('id-ID') +
+      ' (kode unik ' + o.unique + ')\nID pesanan: ' + o.id + '\n\nCek mutasi ShopeePay, lalu buka Tveis → Admin → Pembayaran untuk konfirmasi.');
+  } catch (e) { /* izin email belum diberikan: abaikan */ }
+}
+
+function adminOrders_(filter) {
+  var list = allOrders_(), now = Date.now(), month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+  var paid = list.filter(function (o) { return o.status === 'paid'; });
+  var sum = function (a) { return a.reduce(function (t, o) { return t + o.amount; }, 0); };
+  var pending = list.filter(function (o) { return o.status === 'pending'; });
+  var f = list.filter(function (o) {
+    if (filter === 'pending') return o.status === 'pending';
+    if (filter === 'paid') return o.status === 'paid';
+    return true;
+  });
+  f.sort(function (a, b) { return (b.claimed ? 1 : 0) - (a.claimed ? 1 : 0) || b.created - a.created; });
+  return {
+    stats: { pending: pending.length, claimed: pending.filter(function (o) { return o.claimed; }).length,
+      revenue: sum(paid), revenueMonth: sum(paid.filter(function (o) { return o.paidAt >= month.getTime(); })), paidCount: paid.length },
+    orders: f.slice(0, 150)
+  };
+}
+function confirmOrder_(me, id) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var o = getOrder_(String(id || ''));
+    if (!o) throw new Error('Pesanan tidak ditemukan');
+    if (o.status === 'paid') throw new Error('Pesanan sudah dikonfirmasi');
+    var u = getUser_(o.username);
+    if (!u) throw new Error('Akun @' + o.username + ' sudah tidak ada');
+    addPro_(u, o.days, 'beli');
+    saveUser_(u);
+    o.status = 'paid'; o.paidAt = Date.now(); o.by = me.username; saveOrder_(o);
+    log_(me.username, 'konfirmasi bayar', o.username, o.id + ' · Rp' + o.amount + ' · ' + o.planName);
+    return o;
+  } finally { lock.releaseLock(); }
+}
+function rejectOrder_(me, id, reason) {
+  var o = getOrder_(String(id || ''));
+  if (!o) throw new Error('Pesanan tidak ditemukan');
+  if (o.status === 'paid') throw new Error('Pesanan sudah lunas');
+  o.status = 'rejected'; o.reason = String(reason || '').slice(0, 120); o.by = me.username; saveOrder_(o);
+  log_(me.username, 'tolak pesanan', o.username, o.id + (o.reason ? ' · ' + o.reason : ''));
+  return o;
+}
+function saveShop_(me, p) {
+  var sh = shop_();
+  if (p.plans) {
+    var plans = (typeof p.plans === 'string' ? JSON.parse(p.plans) : p.plans).map(function (x, i) {
+      var price = Math.round(Number(x.price) || 0), days = Number(x.days);
+      if (!(price >= 1000 && price <= 10000000)) throw new Error('Harga harus Rp1.000 – Rp10.000.000');
+      if (!(days === -1 || (days >= 1 && days <= 3650))) throw new Error('Durasi tidak valid');
+      return { id: String(x.id || ('p' + Date.now().toString(36) + i)).slice(0, 20), name: String(x.name || ('Pro ' + days + ' hari')).slice(0, 40), days: days,
+        price: price, flashPrice: Math.max(0, Math.round(Number(x.flashPrice) || 0)), best: !!x.best, hidden: !!x.hidden, desc: String(x.desc || '').slice(0, 80) };
+    });
+    if (!plans.length) throw new Error('Minimal satu paket');
+    sh.plans = plans;
+  }
+  if (p.flash) {
+    var fl = typeof p.flash === 'string' ? JSON.parse(p.flash) : p.flash;
+    sh.flash = { on: !!fl.on, label: String(fl.label || 'Flash sale').slice(0, 40), until: Number(fl.until) || 0, start: Number(fl.start) || 0 };
+  }
+  if (p.qris !== undefined) {
+    var q = String(p.qris || '').trim();
+    if (q && !/^000201/.test(q)) throw new Error('Isi QRIS tidak valid');
+    sh.qris = q || QRIS_DEFAULT;
+  }
+  if (p.enabled !== undefined) sh.enabled = p.enabled === true || p.enabled === 'true';
+  if (p.notify !== undefined) sh.notify = p.notify === true || p.notify === 'true';
+  props_().setProperty('tveis_shop', JSON.stringify(sh));
+  log_(me.username, 'ubah toko', '', (p.flash ? 'flash sale ' : '') + (p.plans ? 'harga ' : '') + (p.qris !== undefined ? 'QRIS' : ''));
+  return sh;
 }
 
 /* ============================================================
@@ -671,4 +1232,5 @@ function imgProxy_(url) {
 /* Jalankan sekali dari editor untuk memberi izin UrlFetch. */
 function tesIzin() {
   Logger.log(JSON.stringify(stalk_('github', 'affanndi')).slice(0, 300));
+  Logger.log('Email notifikasi pesanan dikirim ke: ' + Session.getEffectiveUser().getEmail() + ' (sisa kuota hari ini: ' + MailApp.getRemainingDailyQuota() + ')');
 }

@@ -36,10 +36,46 @@ function route(b){
  }
  const file=DriveApp.getFileById(id),db=JSON.parse(file.getBlob().getDataAsString())
  const save=()=>{db.rev++;file.setContent(JSON.stringify(db))}
+ db.rooms=db.rooms||[]
+ if(a==='inbox'){
+  check(admin)
+  return db.rooms.map(r=>({id:r.id,last:r.last,unread:r.unread,preview:r.messages[r.messages.length-1].text.slice(0,80)})).sort((x,y)=>y.last-x.last)
+ }
+ if(a==='room'||a==='message'){
+  let room=db.rooms.find(r=>r.id===b.room)
+  const fresh=!b.room&&a==='message'&&!admin
+  if(fresh){
+   check(db.rooms.filter(r=>r.created>now-3600000).length<25,'Bantuan sedang sibuk. Hubungi WhatsApp.')
+   room={id:uid(),key:uid()+uid(),created:now,messages:[]}
+   db.rooms.push(room)
+  }
+  check(room&&(admin||room.key===b.secret))
+  if(a==='message'){
+   check(typeof b.text==='string'&&b.text.trim()&&b.text.length<=700,'Pesan harus 1–700 karakter.')
+   check(admin||!room.last||now-room.last>=3000,'Tunggu 3 detik.')
+   room.messages.push({from:admin?'Admin':'Pelanggan',text:b.text.trim(),time:now})
+   room.last=now;room.unread=!admin
+   const notify=!admin&&(!room.notified||now-room.notified>=600000)
+   if(notify)room.notified=now
+   file.setContent(JSON.stringify(db))
+   if(notify){
+    try{MailApp.sendEmail({to:owner,subject:'AffanStore • Chat baru #'+room.id.slice(0,8),body:'Balas melalui Dashboard → Chat di '+site+'\n\nPesan pelanggan:\n'+b.text});room.failed=false}
+    catch(err){room.failed=true}
+    file.setContent(JSON.stringify(db))
+   }
+  }else if(admin&&room.unread){room.unread=false;file.setContent(JSON.stringify(db))}
+  return {room:room.id,secret:fresh?room.key:undefined,messages:room.messages,failed:room.failed}
+ }
  const held=p=>db.orders.filter(o=>o.pid===p.id&&(o.status==='Diperiksa'||o.status==='Bayar'&&o.until>now)).length
  const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
  if(a==='list')return {client,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
+ if(a==='lookup'){
+  check(typeof b.number==='string'&&typeof b.pin==='string')
+  const item=db.orders.find(x=>x.number&&x.number===b.number.toUpperCase())
+  check(item&&item.key.replace(/-/g,'').slice(0,16)===b.pin.toLowerCase(),'Nomor atau kode akses salah.')
+  return {id:item.id,key:item.key,number:item.number}
+ }
  if(a==='order'){
   check(db.open&&p&&p.price===b.price&&p.stock>held(p),'Stok atau harga berubah. Muat ulang toko.')
   const {email='',phone='',note=''}=b
@@ -47,7 +83,7 @@ function route(b){
     ((/^628\d{7,12}$/.test(phone)&&!email)||(!phone&&/^[^\s@]+@[^\s@]+\.\w+$/.test(email)&&email.length<120)),'Periksa data pembeli.')
   check(!db.orders.some(x=>((phone&&x.phone===phone)||(email&&x.email.toLowerCase()===email.toLowerCase()))&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
   check(db.orders.filter(x=>x.time>now-60000).length<15,'Silakan coba lagi nanti.')
-  const item={id:uid(),key:uid(),pid:p.id,title:p.title+' · '+p.duration,price:p.price,name:b.name,email,phone,note,status:'Bayar',time:now,until:now+900000}
+  const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),pid:p.id,title:p.title+' · '+p.duration,price:p.price,name:b.name,email,phone,note,status:'Bayar',time:now,until:now+900000}
   db.orders.unshift(item);save();return item
  }
  if(a==='status'||a==='proof'){
@@ -58,9 +94,9 @@ function route(b){
    check(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(b.image)&&b.image.length<540000,'Bukti tidak valid')
    const blob=Utilities.newBlob(Utilities.base64Decode(b.image.split(',')[1]),'image/jpeg',o.id+'.jpg')
    o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
-   try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+o.id,body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
+   try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+(o.number||o.id),body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
   }
-  return {status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed}
+  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed}
  }
  check(admin)
  if(a==='decide'){

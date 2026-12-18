@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert')
+let db='',props={},auth=true
+const ctx={DriveApp:{createFile:(n,v)=>{if(v)db=v;return {getId:()=>'file'}},getFileById:()=>({getBlob:()=>({getDataAsString:()=>db}),setContent:s=>db=s})},Utilities:{getUuid:require('crypto').randomUUID,newBlob:()=>1,base64Decode:()=>[]},MailApp:{sendEmail:()=>{}},CacheService:{getScriptCache:()=>({get:()=>auth?'yes':null})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})}}
+vm.runInNewContext(fs.readFileSync('Code.gs','utf8'),ctx)
+const run=(action,d={})=>ctx.route({token:'a'.repeat(72),action,...d})
+run('list');run('edit',{rev:0,title:'Spotify',category:'Music',description:'',price:20000,duration:'30',stock:1,image:''});run('toggle',{rev:1})
+const pid=run('list').products[0].id
+auth=false
+const buy=price=>run('order',{price,pid,name:'test',email:'test@example.com',phone:'08123456789'})
+assert.throws(()=>buy(1));const o=buy(20000);assert.throws(()=>buy(20000));assert.throws(()=>run('status',{id:o.id}))
+run('proof',{...o,image:'data:image/jpeg;base64,/9j/AA=='})
+const accept=()=>run('decide',{id:o.id,accept:true})
+assert.throws(accept);auth=true;accept();assert.throws(accept);assert.equal(run('list').products[0].stock,0)
+vm.runInNewContext(fs.readFileSync('../../web/store/index.html','utf8').split('<script>')[1].split('async function jpeg')[0]+';assert.equal(crc16(merchant.slice(0,-4)),merchant.slice(-4));for(const n of [15000,20000,25000])assert(qrisWithAmount(merchant,n).includes("5405"+n))',{assert,window:{},sessionStorage:{},document:{querySelector:()=>({})}})
+console.log('OK')

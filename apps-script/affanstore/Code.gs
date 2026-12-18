@@ -67,8 +67,15 @@ function route(b){
   return {room:room.id,secret:fresh?room.key:undefined,messages:room.messages,failed:room.failed}
  }
  const held=p=>db.orders.filter(o=>o.pid===p.id&&(o.status==='Diperiksa'||o.status==='Bayar'&&o.until>now)).length
+ db.pools=db.pools||{}
+ db.categories=[...new Set(['Private','Sharing','Invite team',...(db.categories||[]),...db.products.map(p=>p.category)])]
+ db.visits=db.visits||0
+ if(a==='list'&&b.visit===true&&!admin){
+  db.visits++
+  file.setContent(JSON.stringify(db))
+ }
  const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
- if(a==='list')return {client,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
+ if(a==='list')return {categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,client,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')
@@ -96,7 +103,7 @@ function route(b){
    o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
    try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+(o.number||o.id),body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
   }
-  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,delivery:o.status==='Disetujui'?o.delivery||'':''}
+  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
  }
  check(admin)
  if(a==='delivery'){
@@ -109,17 +116,49 @@ function route(b){
   if(b.accept===true){
    const product=db.products.find(x=>x.id===o.pid)
    check(product&&product.stock>0,'Stok habis')
+   if(product.auto){
+    const pool=db.pools[product.id]
+    check(pool&&pool.length===product.stock,'Periksa stok undangan.')
+    o.invite=pool.shift()
+   }
    product.stock--;o.status='Disetujui'
   }else o.status='Ditolak'
  }else{
   check(db.rev===b.rev,'Data berubah. Muat ulang dashboard.')
-  if(a==='toggle')db.open=!db.open
-  else if(a==='remove'){check(p&&!held(p),'Ada pesanan aktif');db.products.splice(db.products.indexOf(p),1)}
+  if(a==='category'){
+   check(typeof b.category==='string'&&b.category.trim()&&b.category.length<90,'Nama kategori tidak valid.')
+   if(!db.categories.some(c=>c.toLowerCase()===b.category.trim().toLowerCase()))db.categories.push(b.category.trim())
+  }else if(a==='counter'){
+   check(Number.isSafeInteger(b.count)&&b.count>=0&&b.count<=999999999,'Jumlah tidak valid.')
+   if(b.count!==b.original){
+    check(db.visits===b.original,'Kunjungan bertambah. Segarkan dashboard.')
+    db.visits=b.count;db.adjusted=true
+   }
+   db.hidden=b.hidden===true
+  }else if(a==='toggle')db.open=!db.open
+  else if(a==='remove'){check(p&&!held(p),'Ada pesanan aktif');delete db.pools[p.id];db.products.splice(db.products.indexOf(p),1)}
   else if(a==='edit'){
-   const {title,category,description,duration,price,stock,image}=b
+   const {title,category,description,duration,price,image,normal=0,promo='',badge='',auto=false,links=[]}=b
+   check(typeof auto==='boolean'&&Array.isArray(links)&&links.length<=1000,'Maksimal 1000 link.')
+   check(Number.isInteger(normal)&&(normal===0||(normal>price&&normal<=100000000)),'Harga awal harus lebih tinggi dari harga jual.')
+   check([promo,badge].every(x=>typeof x==='string'&&x.length<=32),'Label terlalu panjang.')
+   if(p&&p.auto)check(typeof b.auto==='boolean','Muat ulang dashboard sebelum mengedit produk otomatis.')
+   if(p&&held(p))check(!!p.auto===auto,'Selesaikan pesanan aktif sebelum beralih mode.')
+   const stock=auto?links.length:b.stock
+   if(auto){
+    const used=new Set(db.orders.map(x=>x.invite).filter(Boolean))
+    for(const [pid,pool] of Object.entries(db.pools))if(!p||pid!==p.id)for(const link of pool)used.add(link)
+    for(const link of links){
+     check(typeof link==='string'&&link.length<=2048&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,63}(?:[/?#][^\s<>"'\\]*)?$/.test(link),'Gunakan link HTTPS lengkap, satu per baris.')
+     check(!used.has(link),'Ada link ganda atau sudah pernah dikirim.')
+     used.add(link)
+    }
+   }
    check([title,category,duration].every(v=>typeof v==='string'&&v.trim()&&v.length<90)&&typeof description==='string'&&description.length<=800&&Number.isInteger(price)&&price>0&&price<=10000000&&Number.isInteger(stock)&&stock>=(p?held(p):0)&&stock<=99999,'Periksa produk dan stok yang dipesan.')
    check(image===''||(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image)&&image.length<80000))
-   const item={id:p?p.id:uid(),title,category,description,duration,price,stock,image}
+   const item={id:p?p.id:uid(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
+   if(auto)db.pools[item.id]=links
+   else delete db.pools[item.id]
    if(p)Object.assign(p,item);else db.products.push(item)
   }else check(false)
  }

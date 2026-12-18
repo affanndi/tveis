@@ -42,10 +42,12 @@ function route(b){
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='order'){
   check(db.open&&p&&p.price===b.price&&p.stock>held(p),'Stok atau harga berubah. Muat ulang toko.')
-  check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&/^\d{9,15}$/.test(b.phone)&&/^[^\s@]+@[^\s@]+\.\w+$/.test(b.email)&&b.email.length<120,'Periksa data pembeli.')
-  check(!db.orders.some(x=>x.phone===b.phone&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
+  const {email='',phone='',note=''}=b
+  check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&typeof note==='string'&&note.length<=300&&typeof email==='string'&&typeof phone==='string'&&
+    ((/^628\d{7,12}$/.test(phone)&&!email)||(!phone&&/^[^\s@]+@[^\s@]+\.\w+$/.test(email)&&email.length<120)),'Periksa data pembeli.')
+  check(!db.orders.some(x=>((phone&&x.phone===phone)||(email&&x.email.toLowerCase()===email.toLowerCase()))&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
   check(db.orders.filter(x=>x.time>now-60000).length<15,'Silakan coba lagi nanti.')
-  const item={id:uid(),key:uid(),pid:p.id,title:p.title+' · '+p.duration,price:p.price,name:b.name,email:b.email,phone:String(b.phone),status:'Bayar',time:now,until:now+900000}
+  const item={id:uid(),key:uid(),pid:p.id,title:p.title+' · '+p.duration,price:p.price,name:b.name,email,phone,note,status:'Bayar',time:now,until:now+900000}
   db.orders.unshift(item);save();return item
  }
  if(a==='status'||a==='proof'){
@@ -56,7 +58,7 @@ function route(b){
    check(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(b.image)&&b.image.length<540000,'Bukti tidak valid')
    const blob=Utilities.newBlob(Utilities.base64Decode(b.image.split(',')[1]),'image/jpeg',o.id+'.jpg')
    o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
-   try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+o.id,body:[o.title,'Rp'+o.price,o.name,o.phone,o.email,'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
+   try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+o.id,body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
   }
   return {status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed}
  }

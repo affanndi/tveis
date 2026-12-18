@@ -5,8 +5,9 @@ nav,section,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{pad
 h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.055em;margin:42px 0 12px}p,small{color:#60656c;white-space:pre-line}section{margin:26px 0}section input{flex:1;min-width:140px}button,a,input,select,textarea{font:inherit;border-radius:12px;border:1px solid #ddd;background:white;color:inherit;padding:11px 15px;text-decoration:none;cursor:pointer}button:hover,a:hover{border-color:#797979}button:disabled{opacity:.55;cursor:default}.primary{background:#16191d;color:white;border-color:transparent}.green{background:#ccfa76;border:0;color:#152308}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:16px}article,dialog{border:1px solid #e4e4e2;border-radius:22px;padding:22px;background:white;overflow-wrap:anywhere}article{display:flex;flex-direction:column}article p{flex:1;margin-top:0}article h3{margin-bottom:5px}article b{font-size:22px;letter-spacing:-.8px;margin:8px 0 16px}em{margin-left:auto;font:600 12px system-ui;background:#eef8df;color:#395c16;padding:6px 10px;border-radius:30px}
 .icon{width:54px;height:54px;object-fit:cover;border-radius:15px;background:#efeff2;display:grid;place-content:center;font:bold 24px system-ui}footer{margin:40px 0}dialog{width:min(94%,490px);max-height:90dvh;color:inherit}dialog::backdrop{background:#15172166;backdrop-filter:blur(4px)}dialog h2{margin-top:4px}dialog input,textarea,form button{font-size:16px;width:100%;margin:8px 0 12px}label{font-size:14px}#qr img,#qr canvas{max-width:100%;height:auto!important}#qr{padding:22px;width:min(100%,320px);margin:auto}hr{border:0;border-top:1px solid #ddd;margin:20px 0}#note{font-size:14px;color:#765110}#admin{margin-bottom:20px}body.busy{cursor:progress}body.busy button{pointer-events:none}@media(max-width:530px){nav strong{width:100%}nav button,nav a{font-size:14px;padding:9px}section select{max-width:45%}}
+#thread{max-height:39vh;overflow:auto;padding:5px}#thread p{background:#f1f2ef;border-radius:15px;padding:12px;margin:8px 15% 8px 0;color:#17191b}#thread p.mine{margin:8px 0 8px 15%;background:#e4fac0}dialog button{max-width:100%;overflow-wrap:anywhere}dialog a{display:inline-block}.stack button{width:100%;text-align:left;margin:4px 0}code{user-select:all}
 </style>
-<nav><strong>AffanStore.</strong><button onclick="historyBox()">Pesanan</button><a href="https://wa.me/6285875080781">Bantuan ↗</a><button id="account" hidden></button></nav>
+<nav><strong>AffanStore.</strong><button onclick="historyBox()">Pesanan</button><button onclick="support()">Bantuan</button><button id="account" hidden></button></nav>
 <h1>Aplikasi premium pilihanmu.</h1><p>Pilih paket, bayar lewat QRIS, lalu kirim bukti untuk diperiksa admin.</p>
 <div id="note" role="status"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Kategori"></select></section>
 <div id="admin"></div><main></main><footer><small>AffanStore Premium · Cilacap</small></footer>
@@ -58,16 +59,16 @@ async function load(){
  if(!state.admin)manage=false
  $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Belum menerima pesanan.':state.open?'':'Toko sedang tutup.'
  const account=$('#account')
- account.hidden=!state.client
+ account.hidden=false
  account.textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
- account.onclick=state.admin?()=>{manage=!manage;render()}:login
+ account.onclick=state.admin?()=>{manage=!manage;render()}:state.client?login:preview
  $('#filter').innerHTML='<option value="">Semua kategori</option>'+[...new Set(state.products.map(p=>p.category))].map(x=>'<option>'+esc(x)+'</option>').join('')
  render()
 }
 function render(){
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
- $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
+ $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
  $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row">'+icon(p)+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><small>'+esc(p.duration)+'</small><b>'+money(p.price)+'</b>'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang →</button>')+'</article>').join('')||'Produk tidak ditemukan.'
 }
 $('#query').oninput=$('#filter').onchange=render
@@ -94,13 +95,65 @@ function buy(i){
  if(test)drawQR(p.price)
  return
  }
- const {id,key}=await call('order',{name,email,phone,note,pid:p.id,price:p.price})
- localStorage.affanOrders=JSON.stringify([{id,key},...saved()].slice(0,30))
- track({id,key})
+ const {id,key,number}=await call('order',{name,email,phone,note,pid:p.id,price:p.price})
+ localStorage.affanOrders=JSON.stringify([{id,key,number},...saved()].slice(0,30))
+ track({id,key,number})
  }
 }
 const saved=()=>JSON.parse(localStorage.affanOrders||'[]')
-function historyBox(){modal('<h2>Pesanan</h2><p>Riwayat di perangkat ini</p>'+ (saved().map((o,i)=>'<button onclick="track(saved()['+i+'])">#'+esc(o.id.slice(0,8))+' · Cek status</button>').join(' ')||'Belum ada pesanan.'))}
+function preview(){
+ modal('<h2>Masuk GitHub</h2><p>Login pemilik belum tersambung. Dashboard asli hanya muncul setelah akun pemilik terverifikasi.</p><button onclick="samplePanel()">Pratinjau Dashboard</button>')
+}
+function samplePanel(){
+ modal('<h2>Dashboard</h2><em>Contoh · tanpa akses admin</em><h3>1 penjualan · Rp15.000</h3><div class="row"><button onclick="historyBox()">Cari pesanan</button><button onclick="support()">Ruang bantuan</button></div><h3>Produk</h3>'+examples.map(p=>'<p>'+esc(p.title)+' · '+money(p.price)+' · Stok '+p.available+'</p>').join('')+'<small>Pengaturan stok, balasan dan ACC memerlukan login pemilik.</small>')
+}
+function historyBox(){
+ modal('<h2>Cek pesanan</h2><form><label>Nomor pesanan<input name="number" placeholder="AF-…" required></label><label>Kode akses pribadi<input name="pin" required autocomplete="off"></label><button class="primary">Cari pesanan</button></form>'+(state.demo?'<p>Contoh · AF-DEMO-1 / uji</p>':'<h3>Di perangkat ini</h3>'+saved().map((o,i)=>'<button onclick="track(saved()['+i+'])">'+esc(o.number||o.id)+'</button>').join(' ')))
+ $('form').onsubmit=async e=>{
+  e.preventDefault()
+  const number=e.target.elements.number.value.trim().toUpperCase(),pin=e.target.elements.pin.value.trim()
+  if(state.demo)return number==='AF-DEMO-1'&&pin==='uji'?modal('<h2>AF-DEMO-1</h2><p>Canva Pro · Rp15.000</p><em>Disetujui · contoh</em>'):alert('Gunakan nomor dan kode contoh.')
+  track(await call('lookup',{number,pin}))
+ }
+}
+async function inbox(){
+ const rows=await call('inbox')
+ modal('<h2>Chat pelanggan</h2><button onclick="inbox()">Segarkan</button><div class="stack">'+(rows.map(r=>'<button onclick="support(this.dataset.room)" data-room="'+esc(r.id)+'">'+(r.unread?'● Baru · ':'')+'#'+esc(r.id.slice(0,8))+'<br>'+esc(r.preview)+'</button>').join('')||'<p>Belum ada chat.</p>')+'</div>')
+}
+async function support(id){
+ if(state.admin&&!id)return inbox()
+ const demo=state.demo,admin=state.admin
+ let ref=admin?{room:id}:JSON.parse(localStorage.affanRoom||'{}')
+ modal('<h2>Ruang bantuan</h2>'+(admin?'<button onclick="inbox()">← Semua chat</button>':'<small>'+(demo?'Chat belum tersambung. Kirim pesan melalui WhatsApp.':'Riwayat tersimpan untuk browser ini. Jangan kirim PIN, sandi, atau kode akses.')+'</small>')+'<div id="thread" aria-live="polite"></div><form><textarea required maxlength="700" name="message" placeholder="Tulis pesan atau nomor pesanan…"></textarea><button class="primary">'+(demo?'Lanjut ke WhatsApp ↗':'Kirim')+'</button></form><small id="delivery"></small>')
+ const pane=$('#thread'),f=$('form')
+ let last=-1,waiting=false
+ async function sync(text){
+  if(waiting)return
+  waiting=true
+  try{
+   const data=await call(text?'message':'room',{...ref,text})
+   if(data.secret){ref={room:data.room,secret:data.secret};localStorage.affanRoom=JSON.stringify(ref)}
+   if(!pane.isConnected)return
+   if(text)f.reset()
+   $('#delivery').textContent=data.failed?'Pesan tersimpan. Notifikasi email gagal.':'Room #'+data.room.slice(0,8)
+   if(last===data.messages.length)return
+   last=data.messages.length
+   pane.innerHTML=data.messages.map(m=>'<p class="'+((m.from==='Admin')===!!admin?'mine':'')+'"><small>'+esc(m.from)+' · '+new Date(m.time).toLocaleString('id-ID')+'</small><br>'+esc(m.text)+'</p>').join('')
+   pane.scrollTop=pane.scrollHeight
+  }finally{waiting=false}
+ }
+ f.onsubmit=e=>{
+  e.preventDefault()
+  const text=f.elements.message.value.trim()
+  if(!text)return
+  if(demo)return window.open(wa+encodeURIComponent(text),'_blank','noopener')
+  sync(text)
+ }
+ if(!demo){
+  if(ref.room)await sync()
+  if(pane.isConnected&&box.open)timer=setInterval(()=>{if(ref.room&&!document.hidden)sync().catch(()=>clearInterval(timer))},10000)
+ }
+}
 function crc16(s) {
   let c = 0xffff;
   for (let i = 0; i < s.length; i++) {
@@ -143,8 +196,8 @@ function drawQR(amount){
 }
 async function track(ref){
  const o=await call('status',ref)
- const link='<a target="_blank" rel="noopener" href="'+wa+encodeURIComponent('Halo AffanStore, mohon cek pesanan '+ref.id+' '+o.title+' '+money(o.price))+'">Konfirmasi WhatsApp ↗</a>'
- modal('<h2>'+esc(o.title)+'</h2><small>#'+esc(ref.id)+'</small><h3>'+money(o.price)+' · '+esc(o.status)+'</h3>'+(o.status==='Bayar'?'<div id="qr"></div><p>Pastikan penerima affanstore dan nominal '+money(o.price)+' sesuai. Jika berbeda, jangan bayar. Selesaikan sebelum '+new Date(o.until).toLocaleTimeString('id-ID')+'.</p><form><label>Bukti pembayaran<input type="file" accept="image/*" required></label><button class="primary">Saya sudah bayar</button></form>':o.status==='Diperiksa'?'<p>Menunggu pemeriksaan mutasi oleh admin.'+(o.mailFailed?' Email gagal. Hubungi WhatsApp.':'')+'</p>':'')+link)
+ const link='<a target="_blank" rel="noopener" href="'+wa+encodeURIComponent('Halo AffanStore, mohon cek pesanan '+(o.number||ref.id)+' '+o.title+' '+money(o.price))+'">Konfirmasi WhatsApp ↗</a>'
+ modal('<h2>'+esc(o.title)+'</h2><small>#'+esc(o.number||ref.id)+'</small><p>Kode akses pribadi · <code>'+esc(ref.key.replaceAll('-','').slice(0,16))+'</code><br>Simpan untuk cek pesanan. Jangan bagikan kode.</p><h3>'+money(o.price)+' · '+esc(o.status)+'</h3>'+(o.status==='Bayar'?'<div id="qr"></div><p>Pastikan penerima affanstore dan nominal '+money(o.price)+' sesuai. Jika berbeda, jangan bayar. Selesaikan sebelum '+new Date(o.until).toLocaleTimeString('id-ID')+'.</p><form><label>Bukti pembayaran<input type="file" accept="image/*" required></label><button class="primary">Saya sudah bayar</button></form>':o.status==='Diperiksa'?'<p>Menunggu pemeriksaan mutasi oleh admin.'+(o.mailFailed?' Email gagal. Hubungi WhatsApp.':'')+'</p>':'')+link)
  if(o.status==='Bayar'){
  drawQR(o.price)
  $('form').onsubmit=async e=>{e.preventDefault();const image=await jpeg($('form input').files[0],1150);await call('proof',{...ref,image});track(ref)}
@@ -170,7 +223,8 @@ function edit(i){
  f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));change('edit',{...d,pid:p.id,image,price:+d.price,stock:+d.stock})}
 }
 function ordersBox(){
- modal('<h2>Pesanan masuk</h2>'+state.orders.map((o,i)=>'<hr><b>'+esc(o.title)+' · '+money(o.price)+'</b><p>'+esc([o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div>').join(''))
+ modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor pesanan atau nama">'+state.orders.map((o,i)=>'<div class="entry"><hr><b>'+esc(o.title)+' · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
+ $('#findOrder').oninput=e=>document.querySelectorAll('.entry').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()))
 }
 function decide(i,accept){if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?':'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
 load().catch(e=>$('#note').textContent='Gagal memuat toko. '+e.message)

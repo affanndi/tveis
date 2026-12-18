@@ -54,3 +54,33 @@ const render=vm.runInNewContext(html.slice(html.indexOf('const money='),html.ind
 const out=render('<img onerror=x> https://example.org/a?x=1&y=2 javascript:alert(1) https://fake@evil.org')
 assert(!out.includes('<img')&&out.match(/href=/g).length===1&&out.includes('x=1&#38;y=2'))
 console.log('Delivery checks passed')
+auth=true
+const update=(action,payload)=>run(action,{rev:run('list').rev,...payload})
+const links=['https://example.org/a','https://example.org/b']
+const pack={title:'Paket',category:'Private',duration:'1 bulan',description:'',image:'',price:100,normal:200,promo:'Diskon',badge:'Populer',auto:true,links}
+assert.throws(()=>update('edit',{...pack,normal:99}))
+assert.throws(()=>update('edit',{...pack,links:[links[0],links[0]]}))
+assert.throws(()=>update('edit',{...pack,links:['javascript:alert(1)']}))
+update('edit',pack)
+const stockID=run('list').products.at(-1).id
+auth=false
+assert(!JSON.stringify(run('list')).includes(links[0]))
+const reserve=email=>run('order',{pid:stockID,name:'tester',email,price:100})
+const a1=reserve('1@example.org'),a2=reserve('2@example.org')
+assert.throws(()=>reserve('3@example.org'))
+for(const a of [a1,a2])run('proof',{...a,image:'data:image/jpeg;base64,/9j/AA=='})
+assert.equal(run('status',a1).invite,'')
+auth=true
+run('decide',{id:a2.id,accept:true})
+assert.throws(()=>run('decide',{id:a2.id,accept:true}))
+assert.equal(run('status',a2).invite,links[0])
+assert.throws(()=>update('edit',{...pack,pid:stockID}))
+run('decide',{id:a1.id,accept:false})
+assert.deepEqual([...run('list').pools[stockID]],[links[1]])
+update('category',{category:'Baru'})
+update('counter',{count:100,original:0,hidden:false})
+auth=false
+assert.throws(()=>update('counter',{count:200,original:100}))
+assert.equal(run('list',{visit:true}).visits,101)
+assert(run('list').categories.includes('Baru'))
+console.log('Auto delivery, duplicate protection, labels, counter and category OK')

@@ -96,10 +96,15 @@ function route(b){
    o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
    try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+(o.number||o.id),body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
   }
-  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed}
+  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,delivery:o.status==='Disetujui'?o.delivery||'':''}
  }
  check(admin)
- if(a==='decide'){
+ if(a==='delivery'){
+  check(o&&['Diperiksa','Disetujui'].includes(o.status),'Status pesanan berubah.')
+  check(typeof b.delivery==='string'&&b.delivery.length<=2000,'Maksimal 2000 karakter.')
+  check((o.delivery||'')===b.previous&&o.status===b.expected,'Pesanan berubah. Segarkan dashboard.')
+  o.delivery=b.delivery.trim()
+ }else if(a==='decide'){
   check(o&&o.status==='Diperiksa','Pesanan sudah diproses')
   if(b.accept===true){
    const product=db.products.find(x=>x.id===o.pid)

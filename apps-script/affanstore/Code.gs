@@ -49,7 +49,7 @@ function route(b){
    room={id:uid(),key:uid()+uid(),created:now,messages:[]}
    db.rooms.push(room)
   }
-  check(room&&(admin||room.key===b.secret))
+  check(room&&(fresh||admin||room.key===b.secret))
   if(a==='message'){
    check(typeof b.text==='string'&&b.text.trim()&&b.text.length<=700,'Pesan harus 1–700 karakter.')
    check(admin||!room.last||now-room.last>=3000,'Tunggu 3 detik.')

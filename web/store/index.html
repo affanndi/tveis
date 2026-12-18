@@ -1,1 +1,157 @@
-<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AffanStore Premium</title><style>*{box-sizing:border-box}body{margin:0;background:#fafafa;color:#171717;font:15px system-ui}header{background:white;border-bottom:1px solid #eee}nav,main{max-width:1100px;margin:auto;padding:22px}nav{display:flex;align-items:center;justify-content:space-between;gap:12px}nav a{color:inherit;text-decoration:none}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-2px;margin:12px 0}p{color:#666;line-height:1.6}.hero{padding:48px 0 30px}.tag{font-size:12px;font-weight:700;letter-spacing:2px}input,select,button{font:inherit;padding:13px;border:1px solid #ddd;border-radius:12px;background:white}button{cursor:pointer}button.primary{background:#171717;color:white;border-color:#171717}input{width:100%}.filters{display:flex;gap:10px;margin:24px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}.card{background:white;border:1px solid #e8e8e8;border-radius:20px;padding:20px}.icon{width:58px;height:58px;border-radius:16px;background:#f0f0f0;display:grid;place-items:center;font-size:25px;font-weight:bold}.card button{width:100%;margin-top:12px}small{color:#777}footer{padding:32px;text-align:center;color:#777}dialog{border:1px solid #ddd;border-radius:20px;max-width:440px;width:92%;padding:24px}dialog::backdrop{background:#0005}label{display:block;margin:12px 0}a{color:inherit}.notice{background:#fff7df;padding:12px;border-radius:12px;font-size:13px}</style><header><nav><strong>AffanStore.</strong><a href="#produk">Produk</a><a href="https://wa.me/6285875080781">Bantuan</a></nav></header><main><section class="hero"><span class="tag">DIGITAL STORE</span><h1>Aplikasi premium.<br>Lebih simpel.</h1><p>Temukan kebutuhan digitalmu dalam satu tempat.</p><button class="primary" onclick="location.hash='produk'">Jelajahi produk</button></section><section id="produk"><h2>Produk premium</h2><div class="filters"><input id="search" placeholder="Cari aplikasi..." aria-label="Cari aplikasi"><select id="category" aria-label="Kategori"><option>Semua</option><option>Desain</option><option>Hiburan</option><option>Produktivitas</option></select></div><p class="notice">Pratinjau katalog — harga dan stok belum ditetapkan. Pembayaran belum aktif.</p><div class="grid" id="grid"></div></section></main><footer>© AffanStore Premium · <a href="https://wa.me/6285875080781">Hubungi kami</a></footer><dialog id="detail"><button onclick="detail.close()" aria-label="Tutup">✕</button><h2 id="name"></h2><p id="info"></p><p>Produk contoh. Pemesanan dan pembayaran belum tersedia.</p><a href="https://wa.me/6285875080781">Tanya ketersediaan melalui WhatsApp</a></dialog><script>const products=[['Canva','Desain','Desain dan konten kreatif'],['CapCut','Desain','Edit video dan konten'],['Spotify','Hiburan','Streaming musik'],['YouTube','Hiburan','Video dan hiburan'],['Microsoft 365','Produktivitas','Dokumen dan produktivitas']];function render(){grid.replaceChildren();for(const p of products.filter(p=>p[0].toLowerCase().includes(search.value.toLowerCase())&&(category.value==='Semua'||category.value===p[1]))){const c=document.createElement('article');c.className='card';const i=document.createElement('div');i.className='icon';i.textContent=p[0][0];const h=document.createElement('h3');h.textContent=p[0];const d=document.createElement('p');d.textContent=p[2];const s=document.createElement('small');s.textContent='Harga dan stok menyusul';const b=document.createElement('button');b.textContent='Lihat detail';b.onclick=()=>{document.getElementById('name').textContent=p[0];info.textContent=p[2];detail.showModal()};c.append(i,h,d,s,b);grid.append(c)}if(!grid.children.length)grid.textContent='Produk tidak ditemukan.'}search.oninput=category.onchange=render;render()</script></html>
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>AffanStore Premium</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:0 5%;font:15px/1.5 system-ui;color:#171a20;background:#fafaf9}
+nav,section,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{padding:22px 0;border-bottom:1px solid #ddd}strong{margin-right:auto;font-size:21px;letter-spacing:-1px}strong:before{content:'✦';background:#ccfa76;border-radius:10px;padding:4px 8px;margin-right:8px}
+h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.055em;margin:42px 0 12px}p,small{color:#60656c;white-space:pre-line}section{margin:26px 0}section input{flex:1;min-width:140px}button,a,input,select,textarea{font:inherit;border-radius:12px;border:1px solid #ddd;background:white;color:inherit;padding:11px 15px;text-decoration:none;cursor:pointer}button:hover,a:hover{border-color:#797979}button:disabled{opacity:.55;cursor:default}.primary{background:#16191d;color:white;border-color:transparent}.green{background:#ccfa76;border:0;color:#152308}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:16px}article,dialog{border:1px solid #e4e4e2;border-radius:22px;padding:22px;background:white;overflow-wrap:anywhere}article{display:flex;flex-direction:column}article p{flex:1;margin-top:0}article h3{margin-bottom:5px}article b{font-size:22px;letter-spacing:-.8px;margin:8px 0 16px}em{margin-left:auto;font:600 12px system-ui;background:#eef8df;color:#395c16;padding:6px 10px;border-radius:30px}
+.icon{width:54px;height:54px;object-fit:cover;border-radius:15px;background:#efeff2;display:grid;place-content:center;font:bold 24px system-ui}footer{margin:40px 0}dialog{width:min(94%,490px);max-height:90dvh;color:inherit}dialog::backdrop{background:#15172166;backdrop-filter:blur(4px)}dialog h2{margin-top:4px}dialog input,textarea,form button{width:100%;margin:4px 0 12px}label{font-size:14px}#qr img,#qr canvas{max-width:100%;height:auto!important}#qr{padding:22px;width:min(100%,320px);margin:auto}hr{border:0;border-top:1px solid #ddd;margin:20px 0}#note{font-size:14px;color:#765110}#admin{margin-bottom:20px}body.busy{cursor:progress}body.busy button{pointer-events:none}@media(max-width:530px){nav strong{width:100%}nav button,nav a{font-size:14px;padding:9px}section select{max-width:45%}}
+</style>
+<nav><strong>AffanStore.</strong><button onclick="historyBox()">Pesanan</button><a href="https://wa.me/6285875080781">Bantuan ↗</a><button id="account" hidden></button></nav>
+<h1>Aplikasi premium pilihanmu.</h1><p>Pilih paket, bayar lewat QRIS, lalu kirim bukti untuk diperiksa admin.</p>
+<div id="note" role="status"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Kategori"></select></section>
+<div id="admin"></div><main></main><footer><small>AffanStore Premium · Cilacap</small></footer>
+<dialog><button style="float:right" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
+<script src="../vendor/qrcode.min.js"></script>
+<script>
+const apiURL='', $=s=>document.querySelector(s), box=$('dialog'),wa='https://wa.me/6285875080781?text=',merchant='00020101021126610016ID.CO.SHOPEE.WWW01189360091800227233600208227233600303UMI51440014ID.CO.QRIS.WWW0215ID10264826637170303UMI5204565153033605802ID5910affanstore6007CILACAP61055325362070703A016304F3D6'
+const money=n=>'Rp'+n.toLocaleString('id-ID'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+let state={products:[]},manage=false,timer,token=sessionStorage.affan||''
+const examples=[['Canva Pro','Desain',15000,20,'Template dan alat desain untuk konten kreatif.'],['CapCut Pro','Video',25000,12,'Edit video dengan efek dan fitur premium.'],['Spotify Premium','Musik',20000,8,'Dengarkan musik tanpa jeda iklan.']].map(([title,category,price,stock,description])=>({title,category,price,available:stock,description,duration:'1 bulan'}))
+const domains='canva capcut spotify youtube netflix chatgpt openai adobe microsoft apple disneyplus viu figma notion zoom grammarly primevideo vidio crunchyroll gemini.google github discord telegram picsart duolingo roblox'.split(' ')
+function icon(p){
+ const term=p.title.toLowerCase().replace(/\s/g,'')
+ const host=domains.find(x=>term.includes(x.split('.')[0]))
+ const src=p.image||(host?'https://www.google.com/s2/favicons?sz=128&domain='+host+'.com':'')
+ return '<span class="icon">'+(src?'<img class="icon" alt="" src="'+esc(src)+'" onerror="this.replaceWith(this.parentElement.dataset.letter||\'✦\')">':esc(p.title[0]||'✦'))+'</span>'
+}
+function modal(html){clearInterval(timer);$('#body').innerHTML=html;box.showModal();box.scrollTop=0}
+box.onclose=()=>clearInterval(timer)
+window.onunhandledrejection=e=>alert(e.reason.message||'Gagal. Coba lagi.')
+async function call(action,data={}){
+ document.body.classList.add('busy')
+ try{
+ const res=await fetch(apiURL,{method:'POST',body:JSON.stringify({...data,action,token}),credentials:'omit'})
+ const reply=await res.json()
+ if(reply.error)throw Error(reply.error)
+ return reply.data
+ }finally{document.body.classList.remove('busy')}
+}
+async function login(){
+ const rand=()=>crypto.randomUUID().replaceAll('-','')
+ const verifier=sessionStorage.verifier=rand()+rand(),nonce=sessionStorage.nonce=rand()
+ const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+ location.href='https://github.com/login/oauth/authorize?'+new URLSearchParams({client_id:state.client,redirect_uri:location.origin+location.pathname,scope:'user:email',state:nonce,code_challenge:challenge,code_challenge_method:'S256'})
+}
+async function load(){
+ if(!apiURL)state={products:examples,demo:true}
+ else{
+ const params=new URLSearchParams(location.search)
+ if(params.has('code')){
+ history.replaceState(null,'',location.pathname)
+ if(!sessionStorage.nonce||params.get('state')!==sessionStorage.nonce)throw Error('Ulangi login.')
+ delete sessionStorage.nonce
+ token=sessionStorage.affan=await call('login',{code:params.get('code'),verifier:sessionStorage.verifier})
+ manage=true
+ }
+ state=await call('list')
+ }
+ if(!state.admin)manage=false
+ $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Simulasi tidak menerima uang.':state.open?'':'Toko sedang tutup.'
+ const account=$('#account')
+ account.hidden=!state.client
+ account.textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
+ account.onclick=state.admin?()=>{manage=!manage;render()}:login
+ $('#filter').innerHTML='<option value="">Semua kategori</option>'+[...new Set(state.products.map(p=>p.category))].map(x=>'<option>'+esc(x)+'</option>').join('')
+ render()
+}
+function render(){
+ const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
+ $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
+ $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
+ $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row">'+icon(p)+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><small>'+esc(p.duration)+'</small><b>'+money(p.price)+'</b>'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang →</button>')+'</article>').join('')||'Produk tidak ditemukan.'
+}
+$('#query').oninput=$('#filter').onchange=render
+function buy(i){
+ const p=state.products[i]
+ modal(icon(p)+'<h2>'+esc(p.title)+'</h2><p>'+esc(p.duration)+' · '+money(p.price)+'</p>'+(state.demo?'<p>Simulasi checkout. QR pembayaran tersedia setelah toko dibuka.</p><a href="'+wa+encodeURIComponent('Halo, apakah '+p.title+' tersedia?')+'">Tanya stok di WhatsApp</a>':'<form><label>Nama<input name="name" required maxlength="60"></label><label>Email<input name="email" type="email" required></label><label>WhatsApp<input name="phone" type="tel" pattern="[0-9]{9,15}" required></label><small>Data kontak dan bukti disimpan untuk pemrosesan pesanan oleh AffanStore.</small><button class="primary">Tampilkan QRIS</button></form>'))
+ if(state.demo)return
+ $('form').onsubmit=async e=>{
+ e.preventDefault()
+ const {id,key}=await call('order',{...Object.fromEntries(new FormData(e.target)),pid:p.id,price:p.price})
+ localStorage.affanOrders=JSON.stringify([{id,key},...saved()].slice(0,30))
+ track({id,key})
+ }
+}
+const saved=()=>JSON.parse(localStorage.affanOrders||'[]')
+function historyBox(){modal('<h2>Pesanan</h2><p>Riwayat di perangkat ini</p>'+ (saved().map((o,i)=>'<button onclick="track(saved()['+i+'])">#'+esc(o.id.slice(0,8))+' · Cek status</button>').join(' ')||'Belum ada pesanan.'))}
+function crc16(s) {
+  let c = 0xffff;
+  for (let i = 0; i < s.length; i++) {
+    c ^= s.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+  }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+/* dynamic=false: tetap QR statis (01=11) tapi nominal diisi (tag 54).
+ * ShopeePay menolak QR dinamis (01=12) buatan sendiri dengan pesan "pesanan kedaluwarsa",
+ * karena ia mencari transaksi QR dinamis itu di servernya. */
+function qrisWithAmount(payload, amount, dynamic = false) {
+  const items = [];
+  for (let i = 0; i + 4 <= payload.length;) {
+    const tag = payload.substr(i, 2), len = parseInt(payload.substr(i + 2, 2), 10);
+    if (isNaN(len)) break;
+    items.push([tag, payload.substr(i + 4, len)]); i += 4 + len;
+  }
+  const out = [];
+  let added = false;
+  for (const [t, v] of items) {
+    if (t === '63' || t === '54') continue;
+    if (!added && +t > 54) { const a = String(Math.round(amount)); out.push('54' + String(a.length).padStart(2, '0') + a); added = true; }
+    const val = t === '01' ? (dynamic ? '12' : '11') : v;
+    out.push(t + String(val.length).padStart(2, '0') + val);
+  }
+  const body = out.join('') + '6304';
+  return body + crc16(body);
+}
+
+
+async function jpeg(file,size){
+ const pic=await createImageBitmap(file),c=document.createElement('canvas'),scale=Math.min(1,size/Math.max(pic.width,pic.height))
+ c.width=pic.width*scale;c.height=pic.height*scale;c.getContext('2d').drawImage(pic,0,0,c.width,c.height)
+ return c.toDataURL('image/jpeg',.77)
+}
+async function track(ref){
+ const o=await call('status',ref)
+ const link='<a target="_blank" rel="noopener" href="'+wa+encodeURIComponent('Halo AffanStore, mohon cek pesanan '+ref.id+' '+o.title+' '+money(o.price))+'">Konfirmasi WhatsApp ↗</a>'
+ modal('<h2>'+esc(o.title)+'</h2><small>#'+esc(ref.id)+'</small><h3>'+money(o.price)+' · '+esc(o.status)+'</h3>'+(o.status==='Bayar'?'<div id="qr"></div><p>Pastikan penerima affanstore dan nominal '+money(o.price)+' sesuai. Jika berbeda, jangan bayar. Selesaikan sebelum '+new Date(o.until).toLocaleTimeString('id-ID')+'.</p><form><label>Bukti pembayaran<input type="file" accept="image/*" required></label><button class="primary">Saya sudah bayar</button></form>':o.status==='Diperiksa'?'<p>Menunggu pemeriksaan mutasi oleh admin.'+(o.mailFailed?' Email gagal. Hubungi WhatsApp.':'')+'</p>':'')+link)
+ if(o.status==='Bayar'){
+ if(crc16(merchant.slice(0,-4))!==merchant.slice(-4))throw Error('QR tidak valid')
+ new QRCode($('#qr'),{text:qrisWithAmount(merchant,o.price),width:600,height:600,correctLevel:QRCode.CorrectLevel.M})
+ $('form').onsubmit=async e=>{e.preventDefault();const image=await jpeg($('form input').files[0],1150);await call('proof',{...ref,image});track(ref)}
+ }
+ if(['Bayar','Diperiksa'].includes(o.status))timer=setInterval(async()=>{
+ if(document.hidden)return
+ const t=timer,r=await call('status',ref)
+ if(timer===t&&box.open&&r.status!==o.status)track(ref)
+ },20000)
+}
+async function logout(){await call('logout');delete sessionStorage.affan;location.reload()}
+async function change(action,data={}){await call(action,{rev:state.rev,...data});box.close();await load()}
+function edit(i){
+ const p=state.products[i]||{title:'',image:''}
+ let image=p.image
+ modal('<h2>Produk</h2><form><div id="sample">'+icon(p)+'</div>'+Object.entries({title:'Nama aplikasi',category:'Kategori',duration:'Durasi paket',price:'Harga (Rp)',stock:'Stok total'}).map(([key,label])=>'<label>'+label+'<input name="'+key+'" required '+(['price','stock'].includes(key)?'type="number" min="0"':'maxlength="89"')+' value="'+esc(p[key])+'"></label>').join('')+'<label>Deskripsi<textarea name="description" maxlength="800">'+esc(p.description)+'</textarea></label><label>Gambar khusus<input type="file" accept="image/*"></label><button type="button" id="resetImage">Gunakan ikon otomatis</button><button class="primary">Simpan</button></form>'+(p.id?'<button id="remove">Hapus produk</button>':''))
+ const f=$('form'),title=f.elements.namedItem('title'),file=$('[type=file]')
+ const preview=()=>$('#sample').innerHTML=icon({title:title.value,image})
+ title.oninput=preview
+ file.onchange=async()=>{if(file.files[0]){image=await jpeg(file.files[0],220);preview()}}
+ $('#resetImage').onclick=()=>{file.value='';image='';preview()}
+ if(p.id)$('#remove').onclick=()=>confirm('Hapus produk?')&&change('remove',{pid:p.id})
+ f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));change('edit',{...d,pid:p.id,image,price:+d.price,stock:+d.stock})}
+}
+function ordersBox(){
+ modal('<h2>Pesanan masuk</h2>'+state.orders.map((o,i)=>'<hr><b>'+esc(o.title)+' · '+money(o.price)+'</b><p>'+esc([o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email,o.phone,o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div>').join(''))
+}
+function decide(i,accept){if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?':'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
+load().catch(e=>$('#note').textContent='Gagal memuat toko. '+e.message)
+</script></html>

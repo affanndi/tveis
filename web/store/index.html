@@ -14,7 +14,7 @@ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1
 <dialog><button style="float:right" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
 <script src="../vendor/qrcode.min.js"></script>
 <script>
-const apiURL='', $=s=>document.querySelector(s), box=$('dialog'),wa='https://wa.me/6285875080781?text=',merchant='00020101021126610016ID.CO.SHOPEE.WWW01189360091800227233600208227233600303UMI51440014ID.CO.QRIS.WWW0215ID10264826637170303UMI5204565153033605802ID5910affanstore6007CILACAP61055325362070703A016304F3D6'
+const apiURL='https://script.google.com/macros/s/AKfycbyKr7WApUiZLbggNER-5yj-kTbGYBsO7sYg1xqdw8QL_jGKzFH4XMgNURzkLMjko3lf/exec', $=s=>document.querySelector(s), box=$('dialog'),wa='https://wa.me/6285875080781?text=',merchant='00020101021126610016ID.CO.SHOPEE.WWW01189360091800227233600208227233600303UMI51440014ID.CO.QRIS.WWW0215ID10264826637170303UMI5204565153033605802ID5910affanstore6007CILACAP61055325362070703A016304F3D6'
 const money=n=>'Rp'+n.toLocaleString('id-ID'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 let state={products:[]},manage=false,timer,token=sessionStorage.affan||''
 const examples=[['Canva Pro','Desain',15000,20,'Template dan alat desain untuk konten kreatif.'],['CapCut Pro','Video',25000,12,'Edit video dengan efek dan fitur premium.'],['Spotify Premium','Musik',20000,8,'Dengarkan musik tanpa jeda iklan.']].map(([title,category,price,stock,description])=>({title,category,price,available:stock,description,duration:'1 bulan'}))
@@ -44,7 +44,7 @@ async function login(){
  location.href='https://github.com/login/oauth/authorize?'+new URLSearchParams({client_id:state.client,redirect_uri:location.origin+location.pathname,scope:'user:email',state:nonce,code_challenge:challenge,code_challenge_method:'S256'})
 }
 async function load(){
- if(!apiURL)state={products:examples,demo:true}
+ if(!apiURL||location.hash==='#uji')state={products:examples,demo:true}
  else{
  const params=new URLSearchParams(location.search)
  if(params.has('code')){
@@ -57,6 +57,7 @@ async function load(){
  state=await call('list')
  }
  if(!state.admin)manage=false
+ else if(!state.demo)manage=true
  $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Belum menerima pesanan.':state.open?'':'Toko sedang tutup.'
  const account=$('#account')
  account.hidden=false
@@ -69,7 +70,7 @@ function render(){
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
  $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
- $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row">'+icon(p)+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><small>'+esc(p.duration)+'</small><b>'+money(p.price)+'</b>'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang →</button>')+'</article>').join('')||'Produk tidak ditemukan.'
+ $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row">'+icon(p)+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><small>'+esc(p.duration)+'</small><b>'+money(p.price)+'</b>'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang →</button>')+'</article>').join('')||'Belum ada produk yang cocok.'
 }
 $('#query').oninput=$('#filter').onchange=render
 function buy(i){

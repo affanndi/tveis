@@ -18,3 +18,21 @@ assert.throws(()=>order(''));assert.throws(()=>order('abc'))
 assert.equal(order('628123456789').note,'uji')
 assert.throws(()=>order('628123456789'))
 console.log('OK')
+auth=false
+assert.throws(()=>run('lookup',{number:o.number,pin:'wrong'}))
+assert.equal(run('lookup',{number:o.number,pin:o.key.replaceAll('-','').slice(0,16)}).id,o.id)
+let sent=0
+ctx.MailApp.sendEmail=()=>sent++
+const room=run('message',{text:'halo'})
+assert.equal(sent,1)
+assert.throws(()=>run('room',{room:room.room}))
+assert.throws(()=>run('message',{room:room.room,secret:'wrong',text:'x'}))
+assert.throws(()=>run('inbox'))
+auth=true
+assert.equal(run('inbox')[0].unread,true)
+run('message',{room:room.room,text:'jawaban'})
+auth=false
+assert.equal(run('room',room).messages[1].from,'Admin')
+assert.equal(sent,1)
+new Function(fs.readFileSync('../../web/store/index.html','utf8').split('<script>')[1].split('</script>')[0])
+console.log('Chat, isolation, notification mock, order lookup, JS syntax passed')

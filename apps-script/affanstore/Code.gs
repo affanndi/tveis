@@ -1,0 +1,84 @@
+// Standalone Apps Script, execute as owner. Private Drive storage.
+const owner='azzamfandy6@gmail.com', site='https://affanndi.github.io/tveis/store/'
+function check(ok,msg='Akses ditolak'){if(!ok)throw Error(msg)}
+function uid(){return Utilities.getUuid()}
+function doPost(e){
+ const lock=LockService.getScriptLock()
+ let result
+ try{
+  check(e.postData.length<600000,'Berkas terlalu besar')
+  const b=JSON.parse(e.postData.contents)
+  lock.waitLock(10000)
+  result={data:route(b)}
+ }catch(err){result={error:err.message}}
+ finally{if(lock.hasLock())lock.releaseLock()}
+ return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON)
+}
+function route(b){
+ const props=PropertiesService.getScriptProperties(),cache=CacheService.getScriptCache(),a=b.action,now=Date.now()
+ const client=props.getProperty('CLIENT_ID')
+ if(a==='login'){
+  check(client&&/^[a-z0-9]+$/i.test(b.code))
+  const auth=JSON.parse(UrlFetchApp.fetch('https://github.com/login/oauth/access_token',{method:'post',headers:{Accept:'application/json'},payload:{client_id:client,client_secret:props.getProperty('CLIENT_SECRET'),code:b.code,redirect_uri:site,code_verifier:b.verifier}}).getContentText())
+  check(auth.access_token)
+  const get=path=>JSON.parse(UrlFetchApp.fetch('https://api.github.com/user'+path,{headers:{Authorization:'Bearer '+auth.access_token}}).getContentText())
+  check(get('').id===320687968&&get('/emails').some(x=>x.verified&&x.email.toLowerCase()===owner))
+  const token=uid()+uid()
+  cache.put('admin'+token,'yes',3600)
+  return token
+ }
+ const admin=typeof b.token==='string'&&b.token.length===72&&cache.get('admin'+b.token)==='yes'
+ if(a==='logout'){if(admin)cache.remove('admin'+b.token);return true}
+ let id=props.getProperty('DB')
+ if(!id){
+  id=DriveApp.createFile('AffanStore-private.json',JSON.stringify({open:false,products:[],orders:[],rev:0})).getId()
+  props.setProperty('DB',id)
+ }
+ const file=DriveApp.getFileById(id),db=JSON.parse(file.getBlob().getDataAsString())
+ const save=()=>{db.rev++;file.setContent(JSON.stringify(db))}
+ const held=p=>db.orders.filter(o=>o.pid===p.id&&(o.status==='Diperiksa'||o.status==='Bayar'&&o.until>now)).length
+ const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
+ if(a==='list')return {client,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
+ const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
+ if(a==='order'){
+  check(db.open&&p&&p.price===b.price&&p.stock>held(p),'Stok atau harga berubah. Muat ulang toko.')
+  check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&/^\d{9,15}$/.test(b.phone)&&/^[^\s@]+@[^\s@]+\.\w+$/.test(b.email)&&b.email.length<120,'Periksa data pembeli.')
+  check(!db.orders.some(x=>x.phone===b.phone&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
+  check(db.orders.filter(x=>x.time>now-60000).length<15,'Silakan coba lagi nanti.')
+  const item={id:uid(),key:uid(),pid:p.id,title:p.title+' · '+p.duration,price:p.price,name:b.name,email:b.email,phone:String(b.phone),status:'Bayar',time:now,until:now+900000}
+  db.orders.unshift(item);save();return item
+ }
+ if(a==='status'||a==='proof'){
+  check(o&&o.key===b.key)
+  if(o.status==='Bayar'&&o.until<=now)o.status='Kedaluwarsa'
+  if(a==='proof'){
+   check(o.status==='Bayar','Pesanan sudah diproses atau kedaluwarsa. Hubungi admin jika sudah bayar.')
+   check(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(b.image)&&b.image.length<540000,'Bukti tidak valid')
+   const blob=Utilities.newBlob(Utilities.base64Decode(b.image.split(',')[1]),'image/jpeg',o.id+'.jpg')
+   o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
+   try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+o.id,body:[o.title,'Rp'+o.price,o.name,o.phone,o.email,'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
+  }
+  return {status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed}
+ }
+ check(admin)
+ if(a==='decide'){
+  check(o&&o.status==='Diperiksa','Pesanan sudah diproses')
+  if(b.accept===true){
+   const product=db.products.find(x=>x.id===o.pid)
+   check(product&&product.stock>0,'Stok habis')
+   product.stock--;o.status='Disetujui'
+  }else o.status='Ditolak'
+ }else{
+  check(db.rev===b.rev,'Data berubah. Muat ulang dashboard.')
+  if(a==='toggle')db.open=!db.open
+  else if(a==='remove'){check(p&&!held(p),'Ada pesanan aktif');db.products.splice(db.products.indexOf(p),1)}
+  else if(a==='edit'){
+   const {title,category,description,duration,price,stock,image}=b
+   check([title,category,duration].every(v=>typeof v==='string'&&v.trim()&&v.length<90)&&typeof description==='string'&&description.length<=800&&Number.isInteger(price)&&price>0&&price<=10000000&&Number.isInteger(stock)&&stock>=(p?held(p):0)&&stock<=99999,'Periksa produk dan stok yang dipesan.')
+   check(image===''||(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image)&&image.length<80000))
+   const item={id:p?p.id:uid(),title,category,description,duration,price,stock,image}
+   if(p)Object.assign(p,item);else db.products.push(item)
+  }else check(false)
+ }
+ save();return true
+}

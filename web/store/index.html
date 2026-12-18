@@ -7,11 +7,19 @@ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1
 .icon{width:54px;height:54px;object-fit:cover;border-radius:15px;background:#efeff2;display:grid;place-content:center;font:bold 24px system-ui}footer{margin:40px 0}dialog{width:min(94%,490px);max-height:90dvh;color:inherit}dialog::backdrop{background:#15172166;backdrop-filter:blur(4px)}dialog h2{margin-top:4px}dialog input,textarea,form button{font-size:16px;width:100%;margin:8px 0 12px}label{font-size:14px}#qr img,#qr canvas{max-width:100%;height:auto!important}#qr{padding:22px;width:min(100%,320px);margin:auto}hr{border:0;border-top:1px solid #ddd;margin:20px 0}#note{font-size:14px;color:#765110}#admin{margin-bottom:20px}body.busy{cursor:progress}body.busy button{pointer-events:none}@media(max-width:530px){nav strong{width:100%}nav button,nav a{font-size:14px;padding:9px}section select{max-width:45%}}
 #thread{max-height:39vh;overflow:auto;padding:5px}#thread p{background:#f1f2ef;border-radius:15px;padding:12px;margin:8px 15% 8px 0;color:#17191b}#thread p.mine{margin:8px 0 8px 15%;background:#e4fac0}dialog button{max-width:100%;overflow-wrap:anywhere}dialog a{display:inline-block}.stack button{width:100%;text-align:left;margin:4px 0}code{user-select:all}
 .delivery{display:block;padding:16px;background:#f3f7ed;border-radius:14px}.delivery p{color:#222;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.delivery .invite{display:inline;padding:0;border:0;background:none;color:#1358a8;text-decoration:underline}
+
+nav{position:sticky;top:0;background:#fafaf9f5;backdrop-filter:blur(16px);z-index:5;padding:14px 0}
+main{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{min-width:0;padding:18px;border-radius:18px}article .icon{width:44px;height:44px}article h3{margin:10px 0 0}article p{margin:5px 0;font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+article b{margin:3px 0 10px;font-size:20px}article s{font-size:13px;color:#757575}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.tags:empty{display:none}.tags span{background:#fff0db;color:#89420b;font-size:12px;font-weight:650;padding:3px 8px;border-radius:7px}.tags .special{background:#e9e7ff;color:#483aa2}
+dialog select{width:100%;margin:6px 0 12px}input[type=checkbox]{width:auto;accent-color:#171a20}fieldset{border:1px solid #ddd;border-radius:14px;margin:10px 0;min-width:0}legend{font-weight:650}#visits{display:block;margin:10px 0}#help{position:fixed;bottom:18px;right:16px;z-index:4;box-shadow:0 4px 20px #0002;border-radius:28px}footer{padding-bottom:56px}dialog textarea{resize:vertical}dialog .row{margin:10px 0}
+@media(max-width:560px){body{padding:0 12px}nav{gap:6px;padding:10px 0}nav strong{width:auto;font-size:16px}strong:before{padding:3px 5px;margin-right:4px}nav button{padding:9px 7px;font-size:12px}main{gap:9px}article{padding:11px;font-size:13px}article b{font-size:17px}article p{font-size:12px}article button{padding:11px 3px;font-size:12px}article .icon{width:34px;height:34px;border-radius:10px}article em{font-size:10px;padding:4px 6px}article .row{gap:3px}.tags span{font-size:10px}h1{font-size:30px;margin-top:23px}section{margin:16px 0}#admin button{font-size:13px;padding:9px}}
 </style>
-<nav><strong>AffanStore.</strong><button onclick="historyBox()">Pesanan</button><button onclick="support()">Bantuan</button><button id="account" hidden></button></nav>
+<nav><strong>AffanStore.</strong><button onclick="historyBox()">Pesanan</button><button id="account" hidden></button></nav>
 <h1>Aplikasi premium pilihanmu.</h1><p>Pilih paket, bayar lewat QRIS, lalu kirim bukti untuk diperiksa admin.</p>
-<div id="note" role="status"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Kategori"></select></section>
-<div id="admin"></div><main></main><footer><small>AffanStore Premium · Cilacap</small></footer>
+<small id="visits"></small><div id="note" role="status"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Kategori"></select></section>
+<div id="admin"></div><main></main><button id="help" class="primary" onclick="support()">☏ Bantuan</button><footer><small>AffanStore Premium · Cilacap</small></footer>
 <dialog><button style="float:right" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
 <script src="../vendor/qrcode.min.js"></script>
 <script>
@@ -55,10 +63,12 @@ async function load(){
  token=sessionStorage.affan=await call('login',{code:params.get('code'),verifier:sessionStorage.verifier})
  manage=true
  }
- state=await call('list')
+ state=await call('list',{visit:!sessionStorage.visitCounted})
+ sessionStorage.visitCounted='1'
  }
  if(!state.admin)manage=false
  else if(!state.demo)manage=true
+ $('#visits').textContent=state.hidden||state.demo?'':(state.visits||0).toLocaleString('id-ID')+' kunjungan'+(state.adjusted?' · angka disesuaikan pemilik':'')
  $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Belum menerima pesanan.':state.open?'':'Toko sedang tutup.'
  const account=$('#account')
  account.hidden=false
@@ -70,14 +80,14 @@ async function load(){
 function render(){
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
- $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
- $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row">'+icon(p)+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><small>'+esc(p.duration)+'</small><b>'+money(p.price)+'</b>'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang →</button>')+'</article>').join('')||'Belum ada produk yang cocok.'
+ $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="categoriesBox()">Kategori</button><button onclick="counterBox()">Kunjungan</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
+ $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row">'+icon(p)+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3>'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+money(p.price)+'</b>'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang →</button>')+'</article>').join('')||'Belum ada produk yang cocok.'
 }
 $('#query').oninput=$('#filter').onchange=render
 function buy(i){
  const p=state.products[i]
  const test=state.demo&&location.hash==='#uji'
- modal(icon(p)+'<h2>'+esc(p.title)+'</h2><p>'+esc(p.duration)+' · '+money(p.price)+'</p>'+
+ modal(icon(p)+'<h2>'+esc(p.title)+'</h2><p>'+esc(p.duration)+' · '+money(p.price)+'</p><p>'+esc(p.description)+'</p>'+
  '<form><label>Nama pembeli<input name="name" required maxlength="60" autocomplete="name" placeholder="Nama kamu"></label>'+
  '<label>Email atau WhatsApp<input name="contact" required maxlength="119" placeholder="nama@email.com atau 08…" autocapitalize="none"></label>'+
  '<label>Catatan (opsional)<textarea name="note" rows="2" maxlength="300" placeholder="Pesan untuk admin"></textarea></label>'+
@@ -210,7 +220,7 @@ function linkNote(value){
 }
 function deliveryPanel(o){
  if(o.status!=='Disetujui')return ''
- return '<section class="delivery"><b>Catatan dari admin</b><p>'+(o.delivery?linkNote(o.delivery):'Belum ada catatan. Cek kembali nanti.')+'</p></section>'
+ return (o.invite?'<section class="delivery"><b>Link undanganmu</b><p>'+linkNote(o.invite)+'</p><small>Gunakan sendiri dan jangan bagikan link ini.</small></section>':'')+'<section class="delivery"><b>Catatan dari admin</b><p>'+(o.delivery?linkNote(o.delivery):'Belum ada catatan. Cek kembali nanti.')+'</p></section>'
 }
 async function track(ref){
  const o=await call('status',ref)
@@ -225,25 +235,58 @@ async function track(ref){
  const t=timer,r=await call('status',ref)
  if(timer!==t||!box.open)return
  if(r.status!==o.status)return track(ref)
- if(o.status==='Disetujui'&&r.delivery!==o.delivery){o.delivery=r.delivery;$('.delivery').outerHTML=deliveryPanel(o)}
+ if(o.status==='Disetujui'&&r.delivery!==o.delivery){o.delivery=r.delivery;track(ref)}
  },20000)
 }
 async function logout(){await call('logout');delete sessionStorage.affan;location.reload()}
 async function change(action,data={}){await call(action,{rev:state.rev,...data});box.close();await load()}
+function categories(){
+ return [...new Set([...(state.categories||[]),...state.products.map(p=>p.category)])]
+}
+function categoriesBox(){
+ modal('<h2>Kategori</h2><div class="tags">'+categories().map(c=>'<span>'+esc(c)+'</span>').join('')+'</div><form><label>Nama baru<input name="category" maxlength="89" required placeholder="Contoh: Family"></label><button class="primary">Tambah kategori</button></form>')
+ $('form').onsubmit=e=>{e.preventDefault();change('category',{category:e.target.elements.category.value})}
+}
+function counterBox(){
+ modal('<h2>Kunjungan</h2><p>Dihitung sekali per sesi tab pelanggan sejak fitur aktif. Jika angka diedit, toko akan menampilkan keterangan penyesuaian.</p><form><label>Jumlah kunjungan<input required type="number" min="0" max="999999999" name="count" value="'+state.visits+'"></label><label><input type="checkbox" name="hideCount" '+(state.hidden?'checked':'')+'> Sembunyikan dari katalog</label><button class="primary">Simpan</button></form>')
+ $('form').onsubmit=e=>{e.preventDefault();change('counter',{original:state.visits,count:+e.target.elements.count.value,hidden:e.target.elements.hideCount.checked})}
+}
 function edit(i){
- const p=state.products[i]||{title:'',image:''}
+ const p=state.products[i]||{title:'',image:'',stock:0}
  let image=p.image
- modal('<h2>Produk</h2><form><div id="sample">'+icon(p)+'</div>'+Object.entries({title:'Nama aplikasi',category:'Kategori',duration:'Durasi paket',price:'Harga (Rp)',stock:'Stok total'}).map(([key,label])=>'<label>'+label+'<input name="'+key+'" required '+(['price','stock'].includes(key)?'type="number" min="0"':'maxlength="89"')+' value="'+esc(p[key])+'"></label>').join('')+'<label>Deskripsi<textarea name="description" maxlength="800">'+esc(p.description)+'</textarea></label><label>Gambar khusus<input type="file" accept="image/*"></label><button type="button" id="resetImage">Gunakan ikon otomatis</button><button class="primary">Simpan</button></form>'+(p.id?'<button id="remove">Hapus produk</button>':''))
+ const field=(k,label,type='text',required=true,limit=89)=>'<label>'+label+'<input name="'+k+'" type="'+type+'" '+(required?'required ':'')+'min="0" maxlength="'+limit+'" value="'+esc(p[k]||'')+'"></label>'
+ modal('<h2>Produk</h2><form><div id="sample">'+icon(p)+'</div>'+field('title','Nama aplikasi')+
+ '<label>Kategori<select required name="category"><option value="">Pilih kategori</option>'+categories().map(c=>'<option '+(c===p.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><button type="button" id="newCategory">+ Kategori baru</button>'+
+ field('duration','Durasi paket')+field('price','Harga jual / bayar (Rp)','number')+
+ '<fieldset><legend>Promo dan label</legend>'+field('normal','Harga sebelum diskon (opsional)','number',false)+field('promo','Nama promo (default Promo)','text',false,32)+field('badge','Label tambahan, misalnya Terlaris','text',false,32)+'<small>Isi harga sebelum diskon untuk menampilkan harga coret dan persentase potongan.</small></fieldset>'+
+ '<fieldset><legend>Pengiriman</legend><label><input name="auto" type="checkbox" '+(p.auto?'checked':'')+'> Kirim link otomatis saat ACC</label><div id="manualStock">'+field('stock','Stok total','number')+'</div><div id="queue"><label>Link tersisa · satu HTTPS per baris<textarea rows="6" name="links" autocomplete="off" spellcheck="false">'+esc((state.pools?.[p.id]||[]).join('\n'))+'</textarea></label><b id="totalLinks"></b><p>Link paling atas diberikan saat ACC dan keluar dari stok. Gunakan undangan sekali pakai dari penyedia. Toko tidak bisa mencabut undangan di aplikasi asal.</p></div></fieldset>'+
+ '<label>Deskripsi<textarea name="description" maxlength="800">'+esc(p.description)+'</textarea></label><label>Gambar khusus<input type="file" accept="image/*"></label><button type="button" id="resetImage">Gunakan ikon otomatis</button><button class="primary">Simpan</button></form>'+(p.id?'<button id="remove">Hapus produk</button>':''))
  const f=$('form'),title=f.elements.namedItem('title'),file=$('[type=file]')
+ const el=f.elements
+ el.stock.value=p.stock
+ $('#newCategory').onclick=()=>{
+  const name=prompt('Nama kategori baru')?.trim()
+  if(!name||name.length>89)return
+  el.category.add(new Option(name,name,true,true))
+ }
+ const rows=()=>el.links.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+ const mode=()=>{
+  $('#manualStock').hidden=el.auto.checked;el.stock.disabled=el.auto.checked
+  $('#queue').hidden=!el.auto.checked;$('#totalLinks').textContent=rows().length+' link dalam stok'
+ }
+ el.auto.onchange=el.links.oninput=mode;mode()
  const preview=()=>$('#sample').innerHTML=icon({title:title.value,image})
  title.oninput=preview
  file.onchange=async()=>{if(file.files[0]){image=await jpeg(file.files[0],220);preview()}}
  $('#resetImage').onclick=()=>{file.value='';image='';preview()}
  if(p.id)$('#remove').onclick=()=>confirm('Hapus produk?')&&change('remove',{pid:p.id})
- f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));change('edit',{...d,pid:p.id,image,price:+d.price,stock:+d.stock})}
+ f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const auto=el.auto.checked,links=auto?rows():[]
+ if(p.auto&&!auto&&!confirm('Hapus antrean link tersisa dan gunakan stok manual?'))return
+ if(new Set(links).size!==links.length)return alert('Hapus link duplikat.')
+ change('edit',{...d,pid:p.id,image,price:+d.price,normal:+d.normal,stock:+d.stock,auto,links})}
 }
 function ordersBox(){
- modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor pesanan atau nama">'+state.orders.map((o,i)=>'<div class="entry"><hr><b>'+esc(o.title)+' · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
+ modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor pesanan atau nama">'+state.orders.map((o,i)=>'<div class="entry"><hr><b>'+esc(o.title)+' · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.invite?'Link sudah dikirim':state.products.find(p=>p.id===o.pid)?.auto&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
  $('#findOrder').oninput=e=>document.querySelectorAll('.entry').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()))
 }
 function writeNote(i){
@@ -260,6 +303,6 @@ function writeNote(i){
   if(state.admin)ordersBox()
  }
 }
-function decide(i,accept){if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?':'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
+function decide(i,accept){const auto=state.products.find(p=>p.id===state.orders[i].pid)?.auto;if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?'+(auto?' Satu link langsung diberikan ke pembeli.':''):'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
 load().catch(e=>$('#note').textContent='Gagal memuat toko. '+e.message)
 </script></html>

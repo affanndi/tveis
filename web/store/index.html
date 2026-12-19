@@ -49,23 +49,40 @@ async function call(action,data={}){
  return reply.data
  }finally{document.body.classList.remove('busy')}
 }
-async function login(){
- const rand=()=>crypto.randomUUID().replaceAll('-','')
- const verifier=sessionStorage.verifier=rand()+rand(),nonce=sessionStorage.nonce=rand()
- const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
- location.href='https://github.com/login/oauth/authorize?'+new URLSearchParams({client_id:state.client,redirect_uri:location.origin+location.pathname,scope:'user:email',state:nonce,code_challenge:challenge,code_challenge_method:'S256'})
+function login(mode='login',email='',name=''){
+ const register=mode==='register',enter=mode==='login',verify=mode==='activate'
+ const title=enter?'Masuk':register?'Daftar':verify?'Verifikasi email':'Lupa kata sandi'
+ modal('<div class="storeName">AffanStore Premium</div><h2>'+title+'</h2><form class="stack" id="authForm">'+
+ (register?'<label>Nama<input name="display" autocomplete="name" required maxlength="50"></label>':'')+
+ '<label>Email<input type="email" name="email" autocomplete="username" value="'+esc(email)+'" '+(verify?'readonly':'')+' required maxlength="200"></label>'+
+ (verify?'<small>Periksa inbox dan spam. Kode berlaku 10 menit. Jika email sudah terdaftar, pilih Masuk atau Lupa kata sandi.</small><label>Kode verifikasi<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>':'')+
+ (verify||enter?'<label>'+(verify?'Kata sandi baru':'Kata sandi')+'<input required name="pass" type="password" autocomplete="'+(enter?'current':'new')+'-password" minlength="10" maxlength="128" placeholder="Minimal 10 karakter"></label>':'')+
+ '<small role="status"></small><button class="primary">'+(enter?'Masuk':verify?'Simpan kata sandi':'Kirim kode verifikasi')+'</button></form><div class="row">'+
+ (enter?'<button onclick="login(\'register\')">Daftar</button><button onclick="login(\'reset\')">Lupa kata sandi</button>':'<button onclick="login()">Kembali ke Masuk</button>')+'</div>')
+ const f=$('#authForm'),status=f.querySelector('small[role]')
+ f.onsubmit=async e=>{
+  e.preventDefault()
+  const data=new FormData(f),email=data.get('email').trim().toLowerCase(),button=f.querySelector('button')
+  button.disabled=true;status.textContent='Memproses…'
+  try{
+   if(!verify&&!enter){
+    await call(mode,{email})
+    if(f.isConnected)login('activate',email,data.get('display')||'')
+    return
+   }
+   const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(data.get('pass')),'PBKDF2',false,['deriveBits'])
+   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('AffanStore/v1/'+email),iterations:600000,hash:'SHA-256'},key,256)
+   const proof=Array.from(new Uint8Array(bits),n=>n.toString(16).padStart(2,'0')).join('')
+   const result=await call(mode,{email,name,proof,code:data.get('code')})
+   if(verify){login('login',email);$('#authForm small[role]').textContent='Kata sandi tersimpan. Silakan masuk.'}
+   else{sessionStorage.affan=result;location.reload()}
+  }catch(err){status.textContent=err.message}
+  finally{button.disabled=false}
+ }
 }
 async function load(){
  if(!apiURL||location.hash==='#uji')state={products:examples,demo:true}
  else{
- const params=new URLSearchParams(location.search)
- if(params.has('code')){
- history.replaceState(null,'',location.pathname)
- if(!sessionStorage.nonce||params.get('state')!==sessionStorage.nonce)throw Error('Ulangi login.')
- delete sessionStorage.nonce
- token=sessionStorage.affan=await call('login',{code:params.get('code'),verifier:sessionStorage.verifier})
- manage=true
- }
  state=await call('list',{visit:!sessionStorage.visitCounted})
  sessionStorage.visitCounted='1'
  }
@@ -79,8 +96,8 @@ async function load(){
  $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Belum menerima pesanan.':state.open?'':'Toko sedang tutup.'
  const account=$('#account')
  account.hidden=!!state.user&&!state.admin
- account.textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
- account.onclick=state.admin?()=>{manage=!manage;render()}:state.client?login:preview
+ account.textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
+ account.onclick=state.admin?()=>{manage=!manage;render()}:state.demo?preview:()=>login()
  $('#filter').innerHTML='<option value="">Semua kategori</option>'+[...new Set(state.products.map(p=>p.category))].map(x=>'<option>'+esc(x)+'</option>').join('')
  render()
  if(state.user&&localStorage.guestBasket){
@@ -95,7 +112,7 @@ async function load(){
 function render(){
  cartCount()
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
- $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
+ $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
  $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="categoriesBox()">Kategori</button><button onclick="counterBox()">Kunjungan</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
  $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
 }
@@ -132,7 +149,7 @@ function cartBox(){
   if(qty>p.available)blocked=true
   return '<div class="cartItem"><div class="row">'+icon(p)+'<b>'+esc(p.title)+'</b><span>'+money(qty*p.price)+'</span></div><small>'+esc(p.category)+' · '+esc(p.duration)+' · Stok '+p.available+'</small><div class="row"><button onclick="alter('+i+',-1)">−</button>'+qty+'<button onclick="alter('+i+',1)" '+(qty>=p.available?'disabled':'')+'>+</button><button onclick="removeLine('+i+')">Hapus</button></div></div>'
  }).join('')
- modal('<h2>Keranjang</h2><div class="storeName">AffanStore Premium</div>'+(!state.user?'<p>Keranjang tamu tersimpan di browser ini. Masuk untuk menyimpan belanja di akun.</p><button onclick="login()">Masuk GitHub</button>':'')+(rows||'<p>Belum ada produk.</p>')+(cart.length!==items.length?'<button onclick="setCart(basket().map(p=>p.id))">Bersihkan produk yang dihapus</button>':'')+'<h3>Total '+money(total)+'</h3>'+(blocked&&items.length?'<p>Periksa stok, status toko, atau batas total Rp10 juta.</p>':'')+'<button class="wide primary" onclick="buy(-1)" '+(blocked?'disabled':'')+'>Checkout</button><button class="wide" onclick="box.close()">Lanjut belanja</button>')
+ modal('<h2>Keranjang</h2><div class="storeName">AffanStore Premium</div>'+(!state.user?'<p>Keranjang tamu tersimpan di browser ini. Masuk untuk menyimpan belanja di akun.</p><button onclick="login()">Masuk / Daftar</button>':'')+(rows||'<p>Belum ada produk.</p>')+(cart.length!==items.length?'<button onclick="setCart(basket().map(p=>p.id))">Bersihkan produk yang dihapus</button>':'')+'<h3>Total '+money(total)+'</h3>'+(blocked&&items.length?'<p>Periksa stok, status toko, atau batas total Rp10 juta.</p>':'')+'<button class="wide primary" onclick="buy(-1)" '+(blocked?'disabled':'')+'>Checkout</button><button class="wide" onclick="box.close()">Lanjut belanja</button>')
 }
 function removeLine(i){setCart(basket().filter(x=>x!==state.products[i]).map(x=>x.id))}
 function buy(i){
@@ -169,7 +186,7 @@ function buy(i){
 }
 const saved=()=>state.user?state.mine:JSON.parse(localStorage.affanOrders||'[]')
 function preview(){
- modal('<h2>Masuk GitHub</h2><p>Login pemilik belum tersambung. Dashboard asli hanya muncul setelah akun pemilik terverifikasi.</p><button onclick="samplePanel()">Pratinjau Dashboard</button>')
+ modal('<h2>Masuk / Daftar</h2><p>Login pemilik belum tersambung. Dashboard asli hanya muncul setelah akun pemilik terverifikasi.</p><button onclick="samplePanel()">Pratinjau Dashboard</button>')
 }
 function samplePanel(){
  modal('<h2>Dashboard</h2><em>Contoh · tanpa akses admin</em><h3>1 penjualan · Rp15.000</h3><div class="row"><button onclick="historyBox()">Cari pesanan</button><button onclick="support()">Ruang bantuan</button></div><h3>Produk</h3>'+examples.map(p=>'<p>'+esc(p.title)+' · '+money(p.price)+' · Stok '+p.available+'</p>').join('')+'<small>Pengaturan stok, balasan dan ACC memerlukan login pemilik.</small>')

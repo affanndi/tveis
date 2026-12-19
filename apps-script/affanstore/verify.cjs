@@ -176,3 +176,19 @@ assert(!ctx.complete({status:'Diperiksa',delivery:'x'}))
 assert(!ctx.complete({status:'Disetujui',delivery:'x',deliveryReady:false}))
 assert(!ctx.complete({status:'Disetujui',lines:[{},{}],invites:[{}],invite:'x'}))
 console.log('Order email, recipient lock, duplicate protection, delivery states OK')
+const previousDrive=ctx.DriveApp
+let privateData
+ctx.DriveApp={createFile:(name,data)=>{privateData=data;return {getId:()=>'notes'}},getFileById:id=>id==='notes'?{getBlob:()=>({getDataAsString:()=>privateData}),setContent:s=>privateData=s}:previousDrive.getFileById(id)}
+const noteData={app:'CapCut',source:'PRIVATE_SAMPLE',memo:'internal',cost:10000,url:'https://example.org/store?a=1'}
+for(const t of ['',buyer,bob])for(const a of ['sources','saveSource','deleteSource'])assert.throws(()=>api(t,a,noteData))
+assert.throws(()=>api(manager,'saveSource',{...noteData,url:'javascript:alert(0)'}))
+const beforeNotes=db
+const first=api(manager,'saveSource',noteData)[0]
+assert.equal(api(manager,'sources')[0].source,noteData.source)
+assert(!JSON.stringify(api(buyer,'list')).includes(noteData.source))
+assert(!JSON.stringify(api('','list')).includes(noteData.source))
+const updated=api(manager,'saveSource',{...first,cost:12000})[0]
+assert.throws(()=>api(manager,'deleteSource',first))
+assert.equal(api(manager,'deleteSource',updated).length,0)
+assert.equal(beforeNotes,db)
+console.log('Owner-only supplier notes, private storage, safe links, update conflicts passed')

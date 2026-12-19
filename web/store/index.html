@@ -134,6 +134,12 @@ dialog:has(#orderList){width:min(96%,590px)}
 #privateNotes .sourcePrice{color:#175e44;font-weight:650}
 #privateNotes .danger{color:#ac233a}
 #privateNotes .brand{letter-spacing:.4px}
+#iconPanel{background:#f4f6ff;padding:14px;border:1px solid #dfe5ff;border-radius:16px;margin:0 0 16px}
+#iconPanel #sample .icon{width:72px;height:72px;border-radius:17px}
+#iconPanel .row{margin:8px 0;gap:7px}
+#iconPanel button{font-size:13px;padding:11px 7px;margin:0;width:auto;flex:1 1 122px}
+#iconPanel small{display:block;line-height:1.45}
+#iconPanel #iconError{color:#b3212b}
 </style>
 <nav><strong>Affan <span>Store</span><small>Tempatnya langganan aplikasi murah di sini.</small></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
 <header class="hero">
@@ -269,7 +275,7 @@ async function load(){
  $('#profile').hidden=!state.user
  if(!state.admin)manage=false
  else if(!state.demo)manage=true
- $('#visits').textContent=state.hidden||state.demo?'':(state.visits||0).toLocaleString('id-ID')+' kunjungan'+(state.adjusted?' · angka disesuaikan pemilik':'')
+ $('#visits').textContent=state.hidden||state.demo?'':(state.visits||0).toLocaleString('id-ID')+' kunjungan'
  $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Belum menerima pesanan.':state.open?'':'Toko sedang tutup.'
  const account=$('#account')
  account.hidden=!!state.user&&!state.admin
@@ -574,19 +580,38 @@ function categoriesBox(){
  $('form').onsubmit=e=>{e.preventDefault();change('category',{category:e.target.elements.category.value})}
 }
 function counterBox(){
- modal('<h2>Kunjungan</h2><p>Dihitung sekali per sesi tab pelanggan sejak fitur aktif. Jika angka diedit, toko akan menampilkan keterangan penyesuaian.</p><form><label>Jumlah kunjungan<input required type="number" min="0" max="999999999" name="count" value="'+state.visits+'"></label><label><input type="checkbox" name="hideCount" '+(state.hidden?'checked':'')+'> Sembunyikan dari katalog</label><button class="primary">Simpan</button></form>')
+ modal('<h2>Kunjungan</h2><p>Dihitung sekali per sesi tab pelanggan sejak fitur aktif.</p><form><label>Jumlah kunjungan<input required type="number" min="0" max="999999999" name="count" value="'+state.visits+'"></label><label><input type="checkbox" name="hideCount" '+(state.hidden?'checked':'')+'> Sembunyikan dari katalog</label><button class="primary">Simpan</button></form>')
  $('form').onsubmit=e=>{e.preventDefault();change('counter',{original:state.visits,count:+e.target.elements.count.value,hidden:e.target.elements.hideCount.checked})}
+}
+async function prepareIcon(file){
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Pilih gambar PNG, JPG, atau WebP.')
+ if(file.size>8*1024*1024)throw Error('Ukuran gambar melebihi 8 MB.')
+ const bitmap=await createImageBitmap(file).catch(()=>{throw Error('Gambar tidak bisa dibaca. Coba file lain.')})
+ try{
+  const canvas=document.createElement('canvas'),size=256
+  canvas.width=canvas.height=size
+  const ctx=canvas.getContext('2d'),scale=size/Math.max(bitmap.width,bitmap.height)
+  const w=bitmap.width*scale,h=bitmap.height*scale
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size)
+  ctx.imageSmoothingQuality='high'
+  ctx.drawImage(bitmap,(size-w)/2,(size-h)/2,w,h)
+  for(const quality of [.93,.85,.75,.6,.45]){
+   const uri=canvas.toDataURL('image/jpeg',quality)
+   if(uri.startsWith('data:image/jpeg;base64,/9j/')&&uri.length<80000)return uri
+  }
+  throw Error('Ikon terlalu besar. Coba gambar yang lebih sederhana.')
+ }finally{bitmap.close()}
 }
 function edit(i){
  const p=state.products[i]||{title:'',image:'',stock:0}
  let image=p.image
  const field=(k,label,type='text',required=true,limit=89)=>'<label>'+label+'<input name="'+k+'" type="'+type+'" '+(required?'required ':'')+'min="0" maxlength="'+limit+'" value="'+esc(p[k]||'')+'"></label>'
- modal('<h2>Produk</h2><form><div id="sample">'+icon(p)+'</div>'+field('title','Nama aplikasi')+
+ modal('<h2>Produk</h2><form><div id="iconPanel"><b>Ikon produk</b><div id="sample" aria-live="polite"></div><input id="iconFile" type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Pilih gambar ikon"><div class="row"><button class="primary" type="button" id="pickIcon">Unggah ikon</button><button type="button" id="resetImage">Ikon otomatis</button></div><small>PNG, JPG, atau WebP hingga 8 MB. Ikon tampil setelah produk disimpan.</small><small id="iconError" role="alert"></small></div>'+field('title','Nama aplikasi')+
  '<label>Kategori<select required name="category"><option value="">Pilih kategori</option>'+categories().map(c=>'<option '+(c===p.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><button type="button" id="newCategory">+ Kategori baru</button>'+
  field('duration','Durasi paket')+field('warranty','Ketentuan garansi (opsional)','text',false,200)+field('price','Harga jual / bayar (Rp)','number')+
  '<fieldset><legend>Promo dan label</legend>'+field('normal','Harga sebelum diskon (opsional)','number',false)+field('promo','Nama promo (default Promo)','text',false,32)+field('badge','Label tambahan, misalnya Terlaris','text',false,32)+'<small>Isi harga sebelum diskon untuk menampilkan harga coret dan persentase potongan.</small></fieldset>'+
  '<fieldset><legend>Pengiriman</legend><label><input name="auto" type="checkbox" '+(p.auto?'checked':'')+'> Kirim link otomatis saat ACC</label><div id="manualStock">'+field('stock','Stok total','number')+'</div><div id="queue"><label>Link tersisa · satu HTTPS per baris<textarea rows="6" name="links" autocomplete="off" spellcheck="false">'+esc((state.pools?.[p.id]||[]).join('\n'))+'</textarea></label><b id="totalLinks"></b><p>Link paling atas diberikan saat ACC dan keluar dari stok. Gunakan undangan sekali pakai dari penyedia. Toko tidak bisa mencabut undangan di aplikasi asal.</p></div></fieldset>'+
- '<label>Deskripsi<textarea name="description" maxlength="800">'+esc(p.description)+'</textarea></label><label>Gambar khusus<input type="file" accept="image/*"></label><button type="button" id="resetImage">Gunakan ikon otomatis</button><button class="primary">Simpan</button></form>'+(p.id?'<button id="remove">Hapus produk</button>':''))
+ '<label>Deskripsi<textarea name="description" maxlength="800">'+esc(p.description)+'</textarea></label><button class="primary">Simpan</button></form>'+(p.id?'<button id="remove">Hapus produk</button>':''))
  const f=$('form'),title=f.elements.namedItem('title'),file=$('[type=file]')
  const el=f.elements
  el.stock.value=p.stock
@@ -603,17 +628,32 @@ function edit(i){
  el.auto.onchange=el.links.oninput=mode;mode()
  const preview=()=>{
   const key=appKey(title.value)
-  const tip=image?'Gambar khusus. Gunakan ikon otomatis jika mengganti aplikasi.':!key?'Ikon belum dikenali. Unggah gambar khusus atau gunakan inisial.':artwork[key]?'Ikon Google Play · '+key:'Ikon bawaan · '+key
+  $('#pickIcon').textContent=image?'Ganti ikon':'Unggah ikon'
+  const tip=image?'Ikon pilihanmu. Pilih Ikon otomatis untuk kembali ke logo aplikasi.':!key?'Ikon belum dikenali. Unggah gambar khusus atau gunakan inisial.':artwork[key]?'Ikon Google Play · '+key:'Ikon bawaan · '+key
   $('#sample').innerHTML=icon({title:title.value,image})+'<small>'+esc(tip)+'</small>'
   const img=$('#sample img')
   if(img)img.addEventListener('error',()=>{if($('#sample small')?.textContent===tip)$('#sample small').textContent='Gambar gagal dimuat. Unggah gambar khusus.'})
  }
  preview()
  title.oninput=preview
- file.onchange=async()=>{if(file.files[0]){image=await jpeg(file.files[0],220);preview()}}
- $('#resetImage').onclick=()=>{file.value='';image='';preview()}
+ const pick=$('#pickIcon'),reset=$('#resetImage'),saveButton=f.querySelector('button:not([type])'),error=$('#iconError')
+ pick.onclick=()=>file.click()
+ file.onchange=async()=>{
+  const selected=file.files[0]
+  if(!selected)return
+  pick.disabled=reset.disabled=saveButton.disabled=true
+  pick.textContent='Memproses…';error.textContent=''
+  try{image=await prepareIcon(selected)}
+  catch(err){error.textContent=err.message}
+  finally{
+   file.value=''
+   pick.disabled=reset.disabled=saveButton.disabled=false
+   if(f.isConnected)preview()
+  }
+ }
+ reset.onclick=()=>{file.value='';error.textContent='';image='';preview()}
  if(p.id)$('#remove').onclick=()=>confirm('Hapus produk?')&&change('remove',{pid:p.id})
- f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const auto=el.auto.checked,links=auto?rows():[]
+ f.onsubmit=e=>{e.preventDefault();if(saveButton.disabled)return;const d=Object.fromEntries(new FormData(f));const auto=el.auto.checked,links=auto?rows():[]
  if(p.auto&&!auto&&!confirm('Hapus antrean link tersisa dan gunakan stok manual?'))return
  if(new Set(links).size!==links.length)return alert('Hapus link duplikat.')
  change('edit',{...d,pid:p.id,image,price:+d.price,normal:+d.normal,stock:+d.stock,auto,links})}

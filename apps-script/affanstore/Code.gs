@@ -16,25 +16,63 @@ function doPost(e){
 }
 function route(b){
  const props=PropertiesService.getScriptProperties(),cache=CacheService.getScriptCache(),a=b.action,now=Date.now()
- const client=props.getProperty('CLIENT_ID')
- if(a==='login'){
-  check(client&&/^[a-z0-9]+$/i.test(b.code))
-  const auth=JSON.parse(UrlFetchApp.fetch('https://github.com/login/oauth/access_token',{method:'post',headers:{Accept:'application/json'},payload:{client_id:client,client_secret:props.getProperty('CLIENT_SECRET'),code:b.code,redirect_uri:site,code_verifier:b.verifier}}).getContentText())
-  check(auth.access_token)
-  const get=path=>JSON.parse(UrlFetchApp.fetch('https://api.github.com/user'+path,{headers:{Authorization:'Bearer '+auth.access_token}}).getContentText())
-  const profile=get(''),emails=get('/emails').filter(x=>x.verified)
-  check(profile.id&&emails.length,'Verifikasi email GitHub dulu.')
-  const isOwner=profile.id===320687968&&emails.some(x=>x.email.toLowerCase()===owner)
-  const account={uid:'gh-'+profile.id,login:profile.login,email:(emails.find(x=>x.primary)||emails[0]).email}
+ if(['register','reset','activate','login'].includes(a)){
+  const email=String(b.email||'').trim().toLowerCase()
+  check(email.length<=200&&/^[a-z0-9_+.-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email),'Email tidak valid.')
+  const key='acct:'+email,account=JSON.parse(props.getProperty(key)||'null')
+  const pin='otp:'+email,fail='fail:'+email
+  if(a==='register'||a==='reset'){
+   const limit='mail:'+email,rate=JSON.parse(cache.get(limit)||'{}')
+   if(!rate.until||rate.until<=now)Object.assign(rate,{until:now+3600000,count:0})
+   check(!rate.last||now-rate.last>=60000,'Tunggu 60 detik sebelum meminta kode lagi.')
+   check(rate.count<3,'Batas 3 kode per jam. Coba lagi nanti.')
+   rate.count++;rate.last=now
+   cache.put(limit,JSON.stringify(rate),3600)
+   if((a==='register')===!!account)return true
+   const n=Number(cache.get('mailTotal')||0)
+   check(n<30,'Batas pengiriman tercapai. Coba lagi nanti.')
+   cache.put('mailTotal',String(n+1),3600)
+   const code=String(parseInt(uid().slice(0,8),16)%1000000).padStart(6,'0')
+   MailApp.sendEmail({to:email,subject:'AffanStore Premium • '+(account?'Atur ulang kata sandi':'Verifikasi pendaftaran'),body:'Kode kamu '+code+'. Berlaku 10 menit. Jangan berikan kode ini kepada siapa pun. Abaikan jika kamu tidak meminta kode.'})
+   cache.put(pin,JSON.stringify({code,reset:!!account,tries:3,expires:now+600000}),600)
+   return true
+  }
+  check(typeof b.proof==='string'&&/^[0-9a-f]{64}$/.test(b.proof),'Kredensial tidak valid.')
+  let pepper=props.getProperty('AUTH_SECRET')
+  if(!pepper){pepper=uid()+uid();props.setProperty('AUTH_SECRET',pepper)}
+  const hash=Utilities.base64Encode(Utilities.computeHmacSha256Signature(email+'|'+b.proof,pepper))
+  if(a==='activate'){
+   const otp=JSON.parse(cache.get(pin)||'null')
+   const error='Kode salah atau kedaluwarsa. Periksa pilihan Daftar atau Lupa kata sandi.'
+   check(otp&&otp.expires>now&&otp.reset===!!account,error)
+   if(otp.code!==b.code){
+    if(--otp.tries)cache.put(pin,JSON.stringify(otp),600)
+    else cache.remove(pin)
+    throw Error(error)
+   }
+   const login=account?account.login:String(b.name||'').trim()
+   check(login&&login.length<=50,'Isi nama maksimal 50 karakter.')
+   props.setProperty(key,JSON.stringify({uid:account?account.uid:email===owner?'gh-320687968':uid(),login,email,hash,version:uid()}))
+   cache.remove(pin);cache.remove(fail)
+   return true
+  }
+  const attempts=Number(cache.get(fail)||0)
+  check(attempts<5,'Tunggu 15 menit atau atur ulang kata sandi.')
+  if(!account||account.hash!==hash){
+   cache.put(fail,String(attempts+1),900)
+   throw Error('Email atau kata sandi salah. Daftar dulu jika belum punya akun.')
+  }
+  cache.remove(fail)
   const token=uid()+uid()
-  cache.put('user'+token,JSON.stringify(account),3600)
-  if(isOwner)cache.put('admin'+token,'yes',3600)
+  cache.put('email:'+token,JSON.stringify({email,version:account.version}),3600)
   return token
  }
- const admin=typeof b.token==='string'&&b.token.length===72&&cache.get('admin'+b.token)==='yes'
- const user=typeof b.token==='string'&&b.token.length===72?JSON.parse(cache.get('user'+b.token)||'null'):null
+ const session=typeof b.token==='string'&&b.token.length===72?JSON.parse(cache.get('email:'+b.token)||'null'):null
+ const record=session&&JSON.parse(props.getProperty('acct:'+session.email)||'null')
+ const user=record&&session.version===record.version?{uid:record.uid,email:record.email,login:record.login}:null
+ const admin=!!user&&user.email===owner
  const accountId=user?user.uid:null
- if(a==='logout'){if(user)cache.remove('user'+b.token);if(admin)cache.remove('admin'+b.token);return true}
+ if(a==='logout'){if(session)cache.remove('email:'+b.token);return true}
  if(b.token&&!admin&&!user&&a!=='list')check(false,'Sesi habis. Silakan masuk lagi.')
  let id=props.getProperty('DB')
  if(!id){
@@ -93,7 +131,7 @@ function route(b){
   file.setContent(JSON.stringify(db))
  }
  const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
- if(a==='list')return {user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,client,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
+ if(a==='list')return {user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')

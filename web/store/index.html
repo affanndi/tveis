@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>AffanStore Premium</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:0 5%;font:15px/1.5 system-ui;color:#171a20;background:#fafaf9}
-nav,section,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{padding:22px 0;border-bottom:1px solid #ddd}strong{margin-right:auto;font-size:21px;letter-spacing:-1px}strong:before{content:'✦';background:#ccfa76;border-radius:10px;padding:4px 8px;margin-right:8px}
+nav,section,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{padding:22px 0;border-bottom:1px solid #ddd}strong{margin-right:auto;font-size:21px;letter-spacing:-1px}
 h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.055em;margin:42px 0 12px}p,small{color:#60656c;white-space:pre-line}section{margin:26px 0}section input{flex:1;min-width:140px}button,a,input,select,textarea{font:inherit;border-radius:12px;border:1px solid #ddd;background:white;color:inherit;padding:11px 15px;text-decoration:none;cursor:pointer}button:hover,a:hover{border-color:#797979}button:disabled{opacity:.55;cursor:default}.primary{background:#16191d;color:white;border-color:transparent}.green{background:#ccfa76;border:0;color:#152308}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:16px}article,dialog{border:1px solid #e4e4e2;border-radius:22px;padding:22px;background:white;overflow-wrap:anywhere}article{display:flex;flex-direction:column}article p{flex:1;margin-top:0}article h3{margin-bottom:5px}article b{font-size:22px;letter-spacing:-.8px;margin:8px 0 16px}em{margin-left:auto;font:600 12px system-ui;background:#eef8df;color:#395c16;padding:6px 10px;border-radius:30px}
 .icon{width:54px;height:54px;object-fit:cover;border-radius:15px;background:#efeff2;display:grid;place-content:center;font:bold 24px system-ui}footer{margin:40px 0}dialog{width:min(94%,490px);max-height:90dvh;color:inherit}dialog::backdrop{background:#15172166;backdrop-filter:blur(4px)}dialog h2{margin-top:4px}dialog input,textarea,form button{font-size:16px;width:100%;margin:8px 0 12px}label{font-size:14px}#qr img,#qr canvas{max-width:100%;height:auto!important}#qr{padding:22px;width:min(100%,320px);margin:auto}hr{border:0;border-top:1px solid #ddd;margin:20px 0}#note{font-size:14px;color:#765110}#admin{margin-bottom:20px}body.busy{cursor:progress}body.busy button{pointer-events:none}@media(max-width:530px){nav strong{width:100%}nav button,nav a{font-size:14px;padding:9px}section select{max-width:45%}}
@@ -14,15 +14,87 @@ article{min-width:0;padding:18px;border-radius:18px}article .icon{width:44px;hei
 article b{margin:3px 0 10px;font-size:20px}article s{font-size:13px;color:#757575}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.tags:empty{display:none}.tags span{background:#fff0db;color:#89420b;font-size:12px;font-weight:650;padding:3px 8px;border-radius:7px}.tags .special{background:#e9e7ff;color:#483aa2}
 dialog select{width:100%;margin:6px 0 12px}input[type=checkbox]{width:auto;accent-color:#171a20}fieldset{border:1px solid #ddd;border-radius:14px;margin:10px 0;min-width:0}legend{font-weight:650}#visits{display:block;margin:10px 0}#help{position:fixed;bottom:18px;right:16px;z-index:4;box-shadow:0 4px 20px #0002;border-radius:28px}footer{padding-bottom:56px}dialog textarea{resize:vertical}dialog .row{margin:10px 0}
-@media(max-width:560px){body{padding:0 12px}nav{gap:6px;padding:10px 0}nav strong{width:auto;font-size:16px}strong:before{padding:3px 5px;margin-right:4px}nav button{padding:9px 7px;font-size:12px}main{gap:9px}article{padding:11px;font-size:13px}article b{font-size:17px}article p{font-size:12px}article button{padding:11px 3px;font-size:12px}article .icon{width:34px;height:34px;border-radius:10px}article em{font-size:10px;padding:4px 6px}article .row{gap:3px}.tags span{font-size:10px}h1{font-size:30px;margin-top:23px}section{margin:16px 0}#admin button{font-size:13px;padding:9px}}
+@media(max-width:560px){body{padding:0 12px}nav{gap:6px;padding:10px 0}nav strong{width:auto;font-size:16px}nav button{padding:9px 7px;font-size:12px}main{gap:9px}article{padding:11px;font-size:13px}article b{font-size:17px}article p{font-size:12px}article button{padding:11px 3px;font-size:12px}article .icon{width:34px;height:34px;border-radius:10px}article em{font-size:10px;padding:4px 6px}article .row{gap:3px}.tags span{font-size:10px}h1{font-size:30px;margin-top:23px}section{margin:16px 0}#admin button{font-size:13px;padding:9px}}
 
 nav{gap:7px}nav button{padding:9px 12px;font-size:14px}.storeName{font-weight:650;font-size:13px;color:#51575d}.detailPic{padding:20px;border-radius:18px;background:#f5f6f2;display:grid;place-items:center;margin:18px 0}.detailPic .icon{width:100px;height:100px;object-fit:contain;border-radius:22px}.actions{display:flex;gap:6px;margin-top:8px}.actions button{flex:1;min-width:0;font-size:13px;padding:10px 2px}.actions button:last-child{flex:0 0 42px}.cartItem{border-bottom:1px solid #ddd;padding:14px 0}.cartItem .row{margin:6px 0}.cartItem button{padding:7px 14px}.cartItem b{flex:1}.cartItem small{display:block}#cartBtn{background:#e7fac7;border:0}.wide{width:100%;margin:6px 0}.brand{font-size:12px;font-weight:700;letter-spacing:1px}article h3,article .icon{cursor:pointer}
 @media(max-width:620px){nav strong{width:100%;font-size:18px;margin-bottom:4px}nav{padding:10px 0;gap:5px}nav button{padding:8px;font-size:12px}nav #account{margin-left:auto}.actions button{font-size:12px}.actions button:last-child{flex-basis:34px}}
-</style>
-<nav><strong>AffanStore Premium</strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
-<h1>Aplikasi premium pilihanmu.</h1><p>Pilih paket, bayar lewat QRIS, lalu kirim bukti untuk diperiksa admin.</p>
-<small id="visits"></small><div id="note" role="status"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Kategori"></select></section>
-<div id="admin"></div><main></main><button id="help" class="primary" onclick="support()">☏ Bantuan</button><footer><small>AffanStore Premium · Cilacap</small></footer>
+/* Storefront */
+:root{--blue:#2845dc;--ink:#151934;--line:#e0e3ef}
+body{max-width:1140px;padding:0 clamp(12px,4vw,50px);background:#f6f7fc;color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif}
+nav{background:#f6f7fcf5;border:0;padding:18px 0;gap:6px}
+nav strong{font-weight:800;letter-spacing:-1px;font-size:23px}nav strong span{color:var(--blue)}
+button,a,input,select,textarea{border-color:var(--line);border-radius:12px;transition:background .16s,border-color .16s}
+input,textarea{cursor:text}button{font-weight:600}button:hover:not(:disabled),a:hover{border-color:var(--blue)}
+:focus-visible{outline:3px solid #879dff;outline-offset:2px}
+nav button,#cartBtn{background:transparent;border:1px solid transparent;padding:10px 13px}
+nav button:hover:not(:disabled),#cartBtn:hover{background:white;border-color:var(--line)}
+nav #account,.primary,#help,.green{background:var(--blue);color:white;border-color:transparent}
+nav #account:hover,.primary:hover:not(:disabled),#help:hover,.green:hover{background:#192fa8;color:white}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:#253ed0;color:white;border-radius:26px;padding:34px 4%}
+.hero h1{margin:0;font-size:clamp(36px,4.6vw,54px);font-weight:750;line-height:1.02}
+.hero h1 span{display:block;color:#cafa80}
+.hero p{color:#edf0ff;margin:16px 0 0;max-width:55%;font-size:15px}
+.hero svg{position:absolute;width:46%;height:100%;right:0;top:0;z-index:-1}
+.catalog{display:flex;justify-content:space-between;align-items:center;margin:30px 0 14px;gap:8px}
+.catalog h2,#admin h2,dialog h2{font-size:24px;letter-spacing:-1px;margin:0}
+#visits{margin:0;text-align:right;color:#59627d}
+section{margin:0 0 18px;gap:10px}section input,section select{min-width:0;padding:13px 15px}
+section select{max-width:42%}
+#query{padding-left:43px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' fill='none' stroke='%23667391' stroke-width='1.8'%3E%3Ccircle cx='9' cy='9' r='6.5'/%3E%3Cpath d='M14 14l5 5'/%3E%3C/svg%3E") no-repeat 14px center}
+#admin:empty{display:none}#admin:not(:empty){padding:20px;border-radius:18px;background:#e8edff}
+body.managing .hero{display:none}
+main{gap:18px}
+article,dialog{border-color:var(--line);box-shadow:0 4px 12px #24246e06}
+article{position:relative;padding:21px;border-radius:20px}
+article:hover{border-color:#bcc6f7}
+article .icon{border-radius:13px;background:#edf0ff;color:var(--blue)}
+article h3{font-size:21px;letter-spacing:-.65px;margin-top:12px;line-height:1.25}
+article small{margin:4px 0;color:#555f7a;font-size:14px}
+article p{color:#646b80;line-height:1.45;margin:3px 0 10px}
+article b{font-size:23px;margin:5px 0;color:var(--blue)}
+article>button{position:absolute;right:20px;bottom:73px;background:none;border:none;color:#475580;font-size:13px;padding:8px 0}
+article>button:hover{text-decoration:underline}
+em{color:#08724e;background:#e4f8ee;font-style:normal}
+em.sold{background:#f2f2f6;color:#636578}
+.actions button{font-size:14px;min-height:43px}.actions button[aria-label]{font-size:20px;color:var(--blue);background:#edf0ff;border-color:transparent;padding:0}
+.actions button:disabled{background:#eceef5;color:#737990;opacity:1}
+dialog{border:0;border-radius:22px;padding:25px;box-shadow:0 20px 80px #11184033}
+dialog::backdrop{background:#10183870}dialog h2{margin:8px 0 16px}
+dialog>button{padding:4px 11px;border-radius:50%;font-size:20px}
+.brand,.storeName{color:var(--blue)}.detailPic,#thread p.mine{background:#eef1ff}
+#authForm button{text-align:center;margin:12px 0}#authForm small{display:block}
+#help{box-shadow:0 5px 18px #1c2c762e;bottom:calc(16px + env(safe-area-inset-bottom));padding:11px 18px}
+footer{border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:760px){
+ nav strong{width:100%;font-size:21px}nav{padding:11px 0;gap:4px}nav button,#cartBtn{padding:9px 7px;font-size:12px}nav #account{margin-left:auto}
+ .hero{border-radius:19px;padding:24px 18px}.hero h1{font-size:clamp(20px,5.95vw,36px)}.hero svg{width:40%;top:-14%;right:-1%}
+ .hero p{max-width:100%;font-size:13px;margin-top:16px}
+ .catalog{margin:21px 0 10px}.catalog h2{font-size:20px}#visits{font-size:11px}
+ section{gap:7px;margin-bottom:13px}section input,section select{padding:11px 8px;font-size:13px}#query{padding-left:33px;background-position:8px center;background-size:18px}
+ main{gap:10px}article{padding:12px;border-radius:16px}article h3{font-size:17px}article small{font-size:12px}article b{font-size:18px;margin:0}
+ article>button{position:static;text-align:left;padding:5px 0;color:#4255b0;font-size:12px;min-height:32px}
+ .actions{gap:4px;margin-top:2px;flex-wrap:wrap}.actions button{font-size:12px;min-height:40px;flex:1 1 86px}.actions button:last-child{flex-basis:33px}.actions button:only-child{flex:1}
+ article em{font-size:10px}dialog{padding:18px}
+}
+@media(max-width:360px){article{padding:9px}main{gap:7px}nav button,#cartBtn{padding:9px 4px;font-size:11px}.actions button{flex-basis:75px;font-size:11px}.actions button:last-child{flex-basis:28px}}
+.actions button:only-child{flex:1}article b{overflow-wrap:anywhere}nav strong:before{content:none} #help{bottom:12px}main{padding-bottom:38px}</style>
+<nav><strong>AffanStore <span>Premium</span></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
+<header class="hero">
+<h1>Aplikasi premium<span>pilihanmu.</span></h1>
+<p>Pilih paket, bayar via QRIS, lalu kirim bukti pembayaran.</p>
+<svg aria-hidden="true" viewBox="0 0 420 240" fill="none">
+<g stroke="#ffffff" opacity=".18" transform="rotate(-24 220 120)"><ellipse cx="220" cy="120" rx="257" ry="92"/><ellipse cx="220" cy="120" rx="280" ry="109"/><ellipse cx="220" cy="120" rx="303" ry="126"/></g>
+<g transform="rotate(13 234 119)"><rect x="114" y="53" width="242" height="133" rx="19" fill="#99a7ff" stroke="#c4ccff" stroke-width="2"/><path d="M135 78h198" stroke="#5263de" stroke-width="9"/></g>
+<g transform="rotate(-12 205 127)">
+<path fill="#cafa80" d="M98 61h210q18 0 18 18v36a13 13 0 0 0 0 26v36q0 18-18 18H98q-18 0-18-18v-36a13 13 0 0 0 0-26V79q0-18 18-18"/>
+<path d="M261 62v132" stroke="#508932" stroke-width="2" stroke-dasharray="5 5"/>
+<g stroke="#172657" stroke-width="4"><path d="M282 84h23m-23 7h23m-23 12h23m-23 6h23m-23 15h23m-23 13h23m-23 6h23m-23 12h23m-23 6h23m-23 10h23"/><path stroke-width="8" d="M282 116h23m-23 14h23"/></g>
+<path fill="#1c2b65" d="M124 82q2 18 20 20-18 2-20 20-2-18-20-20 18-2 20-20"/>
+<text x="105" y="156" fill="#192755" font-size="26" font-family="Arial,sans-serif" font-weight="800" letter-spacing="-1">PREMIUM</text><path d="M107 171h122" stroke="#182557" stroke-width="3"/>
+</g><path fill="white" d="M369 30q1 21 22 22-21 1-22 22-1-21-22-22 21-1 22-22M54 80q1 14 15 15-14 1-15 15-1-14-15-15 14-1 15-15"/>
+</svg></header>
+<div class="catalog"><h2>Katalog produk</h2><small id="visits"></small></div><div id="note" role="status"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Kategori"></select></section>
+<div id="admin"></div><main></main><button id="help" class="primary" onclick="support()">Bantuan</button><footer><small>AffanStore Premium · Cilacap</small></footer>
 <dialog><button style="float:right" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
 <script src="../vendor/qrcode.min.js"></script>
 <script>
@@ -110,11 +182,12 @@ async function load(){
  }
 }
 function render(){
+ document.body.classList.toggle("managing",manage)
  cartCount()
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
  $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="categoriesBox()">Kategori</button><button onclick="counterBox()">Kunjungan</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
- $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
+ $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em class="'+(p.available?'':'sold')+'">'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
 }
 $('#query').oninput=$('#filter').onchange=render
 function profileBox(){

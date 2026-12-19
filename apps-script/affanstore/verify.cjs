@@ -1,8 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert')
 let db='',props={},auth=true
-const ctx={DriveApp:{createFile:(n,v)=>{if(v)db=v;return {getId:()=>'file'}},getFileById:()=>({getBlob:()=>({getDataAsString:()=>db}),setContent:s=>db=s})},Utilities:{getUuid:require('crypto').randomUUID,newBlob:()=>1,base64Decode:()=>[]},MailApp:{sendEmail:()=>{}},CacheService:{getScriptCache:()=>({get:()=>auth?'yes':null})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})}}
+const ctx={DriveApp:{createFile:(n,v)=>{if(v)db=v;return {getId:()=>'file'}},getFileById:()=>({getBlob:()=>({getDataAsString:()=>db}),setContent:s=>db=s})},Utilities:{getUuid:require('crypto').randomUUID,newBlob:()=>1,base64Decode:()=>[]},MailApp:{sendEmail:()=>{}},CacheService:{getScriptCache:()=>({get:k=>k.startsWith('admin')?(auth?'yes':null):null})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})}}
 vm.runInNewContext(fs.readFileSync('Code.gs','utf8'),ctx)
-const run=(action,d={})=>ctx.route({token:'a'.repeat(72),action,...d})
+const run=(action,d={})=>ctx.route({token:auth?'a'.repeat(72):'',action,...d})
 run('list');run('edit',{rev:0,title:'Spotify',category:'Music',description:'',price:20000,duration:'30',stock:1,image:''});run('toggle',{rev:1})
 const pid=run('list').products[0].id
 auth=false
@@ -50,7 +50,7 @@ auth=false
 assert.equal(run('status',draft).delivery,'edited')
 assert.throws(()=>run('status',{id:draft.id,key:o.key}))
 const html=fs.readFileSync('../../web/store/index.html','utf8')
-const render=vm.runInNewContext(html.slice(html.indexOf('const money='),html.indexOf('let state='))+html.slice(html.indexOf('function linkNote'),html.indexOf('function deliveryPanel'))+';linkNote',{URL})
+const render=vm.runInNewContext(html.slice(html.indexOf('const money='),html.indexOf('let cart='))+html.slice(html.indexOf('function linkNote'),html.indexOf('function deliveryPanel'))+';linkNote',{URL})
 const out=render('<img onerror=x> https://example.org/a?x=1&y=2 javascript:alert(1) https://fake@evil.org')
 assert(!out.includes('<img')&&out.match(/href=/g).length===1&&out.includes('x=1&#38;y=2'))
 console.log('Delivery checks passed')
@@ -84,3 +84,35 @@ assert.throws(()=>update('counter',{count:200,original:100}))
 assert.equal(run('list',{visit:true}).visits,101)
 assert(run('list').categories.includes('Baru'))
 console.log('Auto delivery, duplicate protection, labels, counter and category OK')
+const sessions=new Map()
+ctx.CacheService.getScriptCache=()=>({get:k=>sessions.get(k),put:(k,v)=>sessions.set(k,v),remove:k=>sessions.delete(k)})
+props.CLIENT_ID='test'
+let ghId=100
+ctx.UrlFetchApp={fetch:url=>({getContentText:()=>JSON.stringify(url.includes('access_token')?{access_token:'dummy'}:url.endsWith('/emails')?[{verified:true,email:'azzamfandy6@gmail.com'}]:{id:ghId,login:'user'+ghId})})}
+const signin=id=>{ghId=id;return run('login',{code:'test'})}
+const alice=signin(100),bob=signin(200),boss=signin(320687968)
+const api=(token,action,data={})=>ctx.route({...data,action,token})
+assert(api(boss,'list').admin)
+assert(!api(alice,'list').admin)
+assert.throws(()=>api(bob,'toggle'))
+const sku=api(boss,'list').products.find(p=>p.id===stockID)
+const batch=[stockID,stockID]
+api(boss,'edit',{...pack,pid:stockID,links:[links[1],'https://example.org/c'],rev:api(boss,'list').rev})
+api(alice,'cart',{before:[],ids:batch})
+assert.equal(api(bob,'list').cart.length,0)
+assert.equal(api(signin(100),'list').cart.length,2)
+const msg=api(alice,'message',{text:'Hi'})
+assert.throws(()=>api(bob,'room',{room:msg.room}))
+assert.equal(api(signin(100),'room',{room:msg.room}).messages.length,1)
+const basketOrder={name:'A',ids:batch,email:'example@sample.org',price:200}
+assert.throws(()=>api(alice,'order',{...basketOrder,price:1}))
+const paid=api(alice,'order',basketOrder)
+assert.equal(api(alice,'list').cart.length,0)
+assert.equal(api(bob,'mine').length,0)
+assert.equal(api(signin(100),'mine')[0].id,paid.id)
+api(alice,'proof',{...paid,image:'data:image/jpeg;base64,/9j/AA=='})
+api(boss,'decide',{id:paid.id,accept:true})
+assert.equal(api(alice,'status',paid).invites.length,2)
+api(alice,'logout')
+assert.throws(()=>api(alice,'mine'))
+console.log('Account isolation, owner ID, sync, cart total and batch approval passed')

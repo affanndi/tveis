@@ -121,6 +121,10 @@ dialog:has(#orderList){width:min(96%,590px)}
 .kind{display:table;max-width:100%;color:#20379c;background:#e9eeff;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:650;margin:6px 0;white-space:normal;overflow-wrap:anywhere}
 .kind.old{color:#7b4a16;background:#fff2da}
 #sample{display:flex;align-items:center;gap:12px;margin:12px 0}#sample small{flex:1}
+#contactHelp{display:block;margin:-4px 0 14px;line-height:1.45}
+.fulfilled{background:#e9f9ef;color:#135639;border-radius:16px;padding:16px;margin:10px 0}
+.fulfilled p{margin:4px 0;color:inherit}.fulfilled.pending{background:#fff5de;color:#774d12}
+.emailState{font-size:13px;display:block;margin:8px 0}
 </style>
 <nav><strong>Affan <span>Store</span><small>Tempatnya langganan aplikasi murah di sini.</small></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
 <header class="hero">
@@ -331,7 +335,7 @@ function buy(i){
  const test=state.demo&&location.hash==='#uji'
  modal(seller()+icon(p)+'<h2>'+esc(p.title)+'</h2>'+(bulk?'':kind(p))+'<p>'+esc(p.duration)+' · '+money(p.price)+'</p><p>'+esc(p.description)+'</p>'+warranty(bulk?[...new Set(items.map(x=>x.title+' · '+x.duration+' — '+(x.warranty||'Belum dicantumkan')))].join('\n'):p.warranty)+
  '<form><label>Nama pembeli<input name="name" required maxlength="60" autocomplete="name" placeholder="Nama kamu"></label>'+
- '<label>Email atau WhatsApp<input name="contact" required maxlength="119" placeholder="nama@email.com atau 08…" autocapitalize="none"></label>'+
+ '<label>Email atau WhatsApp <b>(wajib)</b><input aria-describedby="contactHelp" name="contact" required maxlength="119" placeholder="nama@email.com atau 08…" autocapitalize="none"></label><small id="contactHelp">Isi salah satu kontak aktif agar kami bisa mengonfirmasi pembayaran dan membantu pengiriman data akun. Pilih email jika ingin menerima salinan melalui email. Periksa kembali sebelum membayar.</small>'+
  '<label>Catatan (opsional)<textarea name="note" rows="2" maxlength="300" placeholder="Pesan untuk admin"></textarea></label>'+
  '<small>'+(test?'Uji pindai saja. QRIS asli, jangan transfer. Data tidak dikirim.':state.demo?'Simulasi saja. Data tidak dikirim.':'Kontak dan bukti pembayaran disimpan untuk memproses pesanan.')+'</small>'+
  '<button class="primary">'+(test?'Uji QRIS':state.demo?'Lihat simulasi':'Lanjut bayar')+' · '+money(p.price)+'</button></form>')
@@ -343,7 +347,7 @@ function buy(i){
  const data=new FormData(f),name=data.get('name').trim(),contact=data.get('contact').trim(),note=data.get('note').trim()
  const email=contact.includes('@')?contact:'',phone=email?'':contact.replace(/[ ()-]/g,'').replace(/^\+62/,'62').replace(/^08/,'628')
  if(!name)f.elements.namedItem('name').setCustomValidity('Isi nama pembeli.')
- if(email?!/^[^\s@]+@[^\s@]+\.\w+$/.test(email):!/^628\d{7,12}$/.test(phone))f.elements.contact.setCustomValidity('Masukkan email atau nomor WhatsApp Indonesia yang valid.')
+ if(email?!/^[a-z0-9_+.-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(email):!/^628\d{7,12}$/.test(phone))f.elements.contact.setCustomValidity('Masukkan email atau nomor WhatsApp Indonesia yang valid.')
  if(!f.reportValidity())return
  if(state.demo){
  modal('<h2>'+esc(p.title)+'</h2><b>'+money(p.price)+'</b>'+(test?'<p role="alert" style="color:#a12b16;font-weight:bold">QRIS asli · Jangan transfer</p><div id="qr"></div><p>Pindai untuk mengecek affanstore dan nominal '+money(p.price)+', lalu batalkan di aplikasi pembayaran. Tidak ada pesanan atau verifikasi dana.</p>':'<p>Simulasi selesai. Toko belum menerima pembayaran.</p>')+'<button onclick="box.close()">Selesai</button>')
@@ -386,8 +390,8 @@ async function historyBox(focus='',notice=''){
    if(!(o.number+' '+o.title+' '+(o.lines||[o]).map(x=>x.category||state.products.find(p=>p.id===x.pid)?.category||'').join(' ')).toLowerCase().includes(q.value.trim().toLowerCase()))return ''
    if(filter.value==='review'?o.status!=='Disetujui'||o.rating:filter.value&&filter.value!==o.status)return ''
    const done=o.status==='Disetujui',wait=['Bayar','Diperiksa'].includes(o.status)
-   const label=done?'Lunas':o.status==='Bayar'?'Belum dibayar':o.status
-   const action=done?(o.rating?'★ '+o.rating+'/5 · Lihat akun':'Lihat akun & beri nilai'):o.status==='Bayar'?'Lanjut bayar':'Lihat detail'
+   const label=done?(o.delivered?'Berhasil · Terkirim':'Lunas · Diproses'):o.status==='Bayar'?'Belum dibayar':o.status
+   const action=done?(o.delivered?o.rating?'★ '+o.rating+'/5 · Lihat akun':'Lihat akun & beri nilai':'Lihat progres'):o.status==='Bayar'?'Lanjut bayar':'Lihat detail'
    return '<button class="orderCard '+(o.id===focus?'current':'')+'" data-index="'+i+'"><span class="row"><small>'+esc(o.number||o.id)+' · '+new Date(o.time).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+'</small><em class="'+(done?'':wait?'waiting':'inactive')+'">'+esc(label)+'</em></span>'+orderLines(o)+'<span class="row"><b>'+money(o.price)+'</b><span class="cta">'+action+' →</span></span></button>'
   }).join('')||'<p>'+(rows.length?'Tidak ada pesanan yang cocok.':'Belum ada pesanan.')+'</p>'
  }
@@ -401,13 +405,13 @@ async function historyBox(focus='',notice=''){
    if(!list.isConnected)return
    if(state.user)state.mine=fresh
    const current=fresh.find(x=>x.id===focus)
-   if(current&&current.status!=='Diperiksa')$('#orderNews').textContent=current.status==='Disetujui'?'Pembayaran disetujui. Buka pesanan untuk melihat akses dan memberi nilai.':'Status pesanan · '+current.status
+   if(current&&current.status!=='Diperiksa')$('#orderNews').textContent=current.status==='Disetujui'?(current.delivered?'Pembayaran berhasil. Data akun terkirim. Buka pesanan untuk melihat akses.':'Pembayaran berhasil. Admin sedang menyiapkan data akun.'):'Status pesanan · '+current.status
    rows=focus&&current?[current,...fresh.filter(x=>x!==current)]:fresh
    paint()
   }catch(err){list.textContent=err.message}finally{pending=false}
  }
  refresh()
- timer=setInterval(()=>{if(rows.some(x=>x.status==='Diperiksa'||x.status==='Bayar'))refresh()},15000)
+ timer=setInterval(()=>{if(rows.some(x=>x.status==='Diperiksa'||x.status==='Bayar'||(x.status==='Disetujui'&&!x.delivered)))refresh()},15000)
  $('form').onsubmit=async e=>{
   e.preventDefault()
   const number=e.target.elements.number.value.trim().toUpperCase(),pin=e.target.elements.pin.value.trim()
@@ -505,6 +509,10 @@ function linkNote(value){
   return esc(part)
  }).join('')
 }
+function deliveryState(o){
+ if(o.status!=='Disetujui')return ''
+ return '<div class="fulfilled '+(o.delivered?'':'pending')+'"><b>✓ Pembayaran berhasil</b><p>'+(o.delivered?'Data akun terkirim. Lihat akses dan petunjuk di bawah.':'Data akun sedang disiapkan oleh admin.')+'</p>'+(o.emailedAt?'<small>Salinan dikirim ke email pesanan pada '+new Date(o.emailedAt).toLocaleString('id-ID')+'. Periksa juga folder spam.</small>':'')+'<p>Terima kasih sudah mempercayai Affan Store untuk berlangganan aplikasi pilihanmu.</p></div>'
+}
 function deliveryPanel(o){
  if(o.status!=='Disetujui')return ''
  return (o.invites?.length?o.invites.map(x=>'<section class="delivery"><b>'+esc(x.title)+'</b><p>'+linkNote(x.url)+'</p></section>').join(''):o.invite?'<section class="delivery"><b>Link undanganmu</b><p>'+linkNote(o.invite)+'</p><small>Gunakan sendiri dan jangan bagikan link ini.</small></section>':'')+'<section class="delivery"><b>Keterangan akun &amp; petunjuk admin</b><p>'+(o.delivery?linkNote(o.delivery):'Belum ada catatan. Cek kembali nanti.')+'</p></section>'
@@ -517,7 +525,7 @@ function voteBox(o){
 async function track(ref){
  const o=await call('status',{id:ref.id,key:ref.key})
  const link='<a target="_blank" rel="noopener" href="'+wa+encodeURIComponent('Halo AffanStore, mohon cek pesanan '+(o.number||ref.id)+' '+o.title+' '+money(o.price))+'">Konfirmasi WhatsApp ↗</a>'
- modal('<button onclick="historyBox()">← Pesanan saya</button><h2>Detail pesanan</h2>'+orderLines(o)+'<small>#'+esc(o.number||ref.id)+'</small><p>Kode akses pribadi · <code>'+esc(ref.key.replaceAll('-','').slice(0,16))+'</code><br>Simpan untuk cek pesanan. Jangan bagikan kode.</p><h3>'+money(o.price)+' · '+esc(o.status==='Disetujui'?'Lunas':o.status)+'</h3>'+deliveryPanel(o)+(o.warranties?.length?warranty(o.warranties.join('\n')):'')+voteBox(o)+(o.status==='Bayar'?'<div id="qr"></div><p>Pastikan penerima affanstore dan nominal '+money(o.price)+' sesuai. Jika berbeda, jangan bayar. Selesaikan sebelum '+new Date(o.until).toLocaleTimeString('id-ID')+'.</p><form><label>Bukti pembayaran<input type="file" accept="image/*" required></label><button class="primary">Saya sudah bayar</button></form>':o.status==='Diperiksa'?'<p>Menunggu pemeriksaan mutasi oleh admin.'+(o.mailFailed?' Email gagal. Hubungi WhatsApp.':'')+'</p>':'')+link)
+ modal('<button onclick="historyBox()">← Pesanan saya</button><h2>Detail pesanan</h2>'+orderLines(o)+'<small>#'+esc(o.number||ref.id)+'</small><p>Kode akses pribadi · <code>'+esc(ref.key.replaceAll('-','').slice(0,16))+'</code><br>Simpan untuk cek pesanan. Jangan bagikan kode.</p><h3>'+money(o.price)+' · '+esc(o.status==='Disetujui'?'Lunas':o.status)+'</h3>'+deliveryState(o)+deliveryPanel(o)+(o.warranties?.length?warranty(o.warranties.join('\n')):'')+voteBox(o)+(o.status==='Bayar'?'<div id="qr"></div><p>Pastikan penerima affanstore dan nominal '+money(o.price)+' sesuai. Jika berbeda, jangan bayar. Selesaikan sebelum '+new Date(o.until).toLocaleTimeString('id-ID')+'.</p><form><label>Bukti pembayaran<input type="file" accept="image/*" required></label><button class="primary">Saya sudah bayar</button></form>':o.status==='Diperiksa'?'<p>Menunggu pemeriksaan mutasi oleh admin.'+(o.mailFailed?' Email gagal. Hubungi WhatsApp.':'')+'</p>':'')+link)
  if($('.voting')){
   const send=$('.voting .primary'),stars=[...document.querySelectorAll('[data-star]')]
   let value
@@ -544,7 +552,7 @@ async function track(ref){
  const t=timer,r=await call('status',{id:ref.id,key:ref.key})
  if(timer!==t||!box.open)return
  if(r.status!==o.status)return r.status==='Disetujui'&&saved().some(x=>x.id===ref.id)?historyBox(ref.id):track(ref)
- if(o.status==='Disetujui'&&r.delivery!==o.delivery){o.delivery=r.delivery;track(ref)}
+ if(o.status==='Disetujui'&&(r.delivery!==o.delivery||r.delivered!==o.delivered||r.emailedAt!==o.emailedAt)){o.delivery=r.delivery;track(ref)}
  },20000)
 }
 async function logout(){await call('logout');delete sessionStorage.affan;location.reload()}
@@ -601,20 +609,34 @@ function edit(i){
  if(new Set(links).size!==links.length)return alert('Hapus link duplikat.')
  change('edit',{...d,pid:p.id,image,price:+d.price,normal:+d.normal,stock:+d.stock,auto,links})}
 }
+function mailControl(o,i){
+ if(o.status!=='Disetujui')return ''
+ if(!o.email)return '<small class="emailState">Kontak WhatsApp saja. Tidak ada alamat email untuk salinan.</small>'
+ if(!o.delivered)return '<small class="emailState">Lengkapi data akun untuk mengirim email.</small>'
+ return (o.emailedAt?'<small class="emailState">Email dikirim · '+new Date(o.emailedAt).toLocaleString('id-ID')+'</small>':'')+'<button onclick="sendOrderEmail('+i+')">'+(o.emailedAt?'Kirim ulang ke email':'Kirim ke email')+'</button>'
+}
+async function sendOrderEmail(i){
+ const o=state.orders[i]
+ if(!confirm('Kirim rincian pesanan '+(o.number||o.id)+', data akun, dan link undangan ke '+o.email+'? Periksa penerima dan isi catatan. Detail pengirim dapat menampilkan alamat Gmail toko.'))return
+ await call('emailOrder',{id:o.id,to:o.email,previous:o.emailedAt||0,expected:o.delivery||''})
+ alert('Salinan pesanan telah dikirim ke '+o.email+'.')
+ await load()
+ if(state.admin)ordersBox()
+}
 function ordersBox(){
- modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor, nama, atau jenis akun">'+state.orders.map((o,i)=>'<div class="entry"><hr>'+orderLines(o)+'<b>Total · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.rating?'★ '+o.rating+'/5':'',o.invite?'Link sudah dikirim':state.products.some(p=>p.auto&&(o.lines||[o]).some(x=>x.pid===p.id))&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
+ modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor, nama, atau jenis akun">'+state.orders.map((o,i)=>'<div class="entry"><hr>'+orderLines(o)+'<b>Total · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.rating?'★ '+o.rating+'/5':'',o.invite?'Link sudah dikirim':state.products.some(p=>p.auto&&(o.lines||[o]).some(x=>x.pid===p.id))&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status==='Disetujui'?(o.delivered?'Pembayaran berhasil · Data akun terkirim':'Pembayaran berhasil · Data akun diproses'):o.status].join('\n'))+'</p><div class="row">'+mailControl(o,i)+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
  $('#findOrder').oninput=e=>document.querySelectorAll('.entry').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()))
 }
 function writeNote(i){
  const o=state.orders[i],published=o.status==='Disetujui'
- modal('<h2>Keterangan akun</h2><b>'+esc(o.number||o.id)+'</b>'+orderLines(o)+'<p>'+esc(o.name)+' · '+esc(o.email||o.phone)+'</p><form><label>Jenis akun, masa aktif dan cara mengakses layanan<textarea rows="6" name="delivery" maxlength="2000" placeholder="Tulis petunjuk aktivasi atau link undangan. Hindari kata sandi pribadi.">'+esc(o.delivery)+'</textarea></label><small>'+(published?'Perubahan langsung terlihat saat pembeli membuka pesanan.':'Pesan hanya terlihat oleh pembeli setelah ACC.')+' Jangan kirim sandi atau OTP.</small><section class="delivery"><b>Pratinjau</b><p id="messagePreview"></p></section><button class="primary">'+(published?'Simpan untuk pembeli':'Simpan draf')+'</button><button type="button" onclick="ordersBox()">Kembali</button></form>')
+ modal('<h2>Keterangan akun</h2><b>'+esc(o.number||o.id)+'</b>'+orderLines(o)+'<p>'+esc(o.name)+' · '+esc(o.email||o.phone)+'</p><form><label>Jenis akun, masa aktif dan cara mengakses layanan<textarea rows="6" name="delivery" maxlength="2000" placeholder="Tulis petunjuk aktivasi atau link undangan. Hindari kata sandi pribadi.">'+esc(o.delivery)+'</textarea></label><small>'+(published?'Perubahan langsung terlihat saat pembeli membuka pesanan.':'Pesan hanya terlihat oleh pembeli setelah ACC.')+' Jangan kirim sandi atau OTP.</small><p><label><input type="checkbox" name="ready" '+(o.deliveryReady!==false?'checked':'')+'> Data semua akun sudah lengkap. Tandai terkirim setelah pembayaran disetujui.</label></p><section class="delivery"><b>Pratinjau</b><p id="messagePreview"></p></section><button class="primary">'+(published?'Simpan untuk pembeli':'Simpan draf')+'</button><button type="button" onclick="ordersBox()">Kembali</button></form>')
  const form=$('form'),field=form.elements.delivery
  field.oninput=()=>$('#messagePreview').innerHTML=linkNote(field.value)
  field.oninput()
  form.onsubmit=async e=>{
   e.preventDefault()
   if(!field.value.trim()&&o.delivery&&!confirm('Hapus catatan ini?'))return
-  await call('delivery',{id:o.id,delivery:field.value,previous:o.delivery||'',expected:o.status})
+  await call('delivery',{id:o.id,delivery:field.value,ready:form.elements.ready.checked,previous:o.delivery||'',expected:o.status})
   await load()
   if(state.admin)ordersBox()
  }

@@ -85,6 +85,32 @@ function route(b){
  const accountId=user?user.uid:null
  if(a==='logout'){if(session)cache.remove('email:'+b.token);return true}
  if(b.token&&!admin&&!user&&a!=='list')check(false,'Sesi habis. Silakan masuk lagi.')
+ if(['sources','saveSource','deleteSource'].includes(a)){
+  check(admin)
+  let fileId=props.getProperty('SUPPLIER_NOTES')
+  const privateFile=fileId?DriveApp.getFileById(fileId):null
+  const notes=privateFile?JSON.parse(privateFile.getBlob().getDataAsString()):[]
+  if(a==='sources')return notes
+  const index=notes.findIndex(n=>n.id===b.id)
+  if(b.id||a==='deleteSource')check(index>=0&&notes[index].version===b.version,'Catatan berubah. Buka ulang Catatan pemasok.')
+  if(a==='deleteSource')notes.splice(index,1)
+  else{
+   const clean=(value,max)=>{
+    check(typeof value==='string'&&value.length<=max,'Periksa panjang isian.')
+    return value.trim()
+   }
+   const app=clean(b.app,100),source=clean(b.source,120),url=clean(b.url,600),memo=clean(b.memo,2000)
+   check(app&&source,'Isi aplikasi dan nama pemasok.')
+   check(!url||/^https:\/\/(?:[a-z0-9-]+\.)+[a-z0-9-]+(?:[/?#][^\s<>"]*)?$/i.test(url),'Gunakan tautan https:// yang valid.')
+   check(b.cost===null||(Number.isSafeInteger(b.cost)&&b.cost>=0&&b.cost<=1000000000),'Periksa harga modal.')
+   if(index>=0)notes.splice(index,1)
+   notes.unshift({id:b.id||uid(),version:uid(),app,source,url,memo,cost:b.cost,updated:now})
+  }
+  const data=JSON.stringify(notes)
+  if(privateFile)privateFile.setContent(data)
+  else props.setProperty('SUPPLIER_NOTES',DriveApp.createFile('AffanStore-sumber-pribadi.json',data).getId())
+  return notes
+ }
  let id=props.getProperty('DB')
  if(!id){
   id=DriveApp.createFile('AffanStore-private.json',JSON.stringify({open:false,products:[],orders:[],rev:0})).getId()

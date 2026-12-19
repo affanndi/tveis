@@ -131,7 +131,11 @@ function route(b){
   file.setContent(JSON.stringify(db))
  }
  const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
- if(a==='list')return {user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
+ const ratings=()=>{
+  const votes=db.orders.filter(x=>x.status==='Disetujui'&&x.rating)
+  return {count:votes.length,average:votes.length?votes.reduce((sum,x)=>sum+x.rating,0)/votes.length:0}
+ }
+ if(a==='list')return {ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')
@@ -146,7 +150,7 @@ function route(b){
   const lines=ids.map(pid=>{
    const product=db.products.find(x=>x.id===pid)
    check(product&&product.stock-held(product)>=ids.filter(x=>x===pid).length,'Stok berubah. Muat ulang toko.')
-   return {pid,title:product.title+' · '+product.duration,price:product.price}
+   return {pid,warranty:product.warranty||"",title:product.title+' · '+product.duration,price:product.price}
   })
   const total=lines.reduce((sum,x)=>sum+x.price,0)
   check(total===b.price&&total<=10000000,'Periksa harga atau batas pembayaran Rp10 juta.')
@@ -159,6 +163,13 @@ function route(b){
   if(user&&b.ids)db.carts[accountId]=[]
   db.orders.unshift(item);save();return item
  }
+ if(a==='rate'){
+  check(o&&o.key===b.key&&o.status==='Disetujui'&&(!o.accountId||o.accountId===accountId),'Masuk dengan akun pembeli atau periksa pesanan.')
+  check(!o.rating&&Number.isInteger(b.stars)&&b.stars>=1&&b.stars<=5,'Pesanan sudah dinilai atau nilai tidak valid.')
+  o.rating=b.stars
+  file.setContent(JSON.stringify(db))
+  return ratings()
+ }
  if(a==='status'||a==='proof'){
   check(o&&o.key===b.key)
   if(o.status==='Bayar'&&o.until<=now)o.status='Kedaluwarsa'
@@ -169,7 +180,7 @@ function route(b){
    o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
    try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+(o.number||o.id),body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
   }
-  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invites:o.status==='Disetujui'?o.invites||[]:[],invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
+  return {rating:o.rating||0,warranties:(o.lines||[]).filter(x=>x.warranty).map(x=>x.title+" · "+x.warranty),number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invites:o.status==='Disetujui'?o.invites||[]:[],invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
  }
  check(admin)
  if(a==='delivery'){
@@ -227,7 +238,9 @@ function route(b){
    }
    check([title,category,duration].every(v=>typeof v==='string'&&v.trim()&&v.length<90)&&typeof description==='string'&&description.length<=800&&Number.isInteger(price)&&price>0&&price<=10000000&&Number.isInteger(stock)&&stock>=(p?held(p):0)&&stock<=99999,'Periksa produk dan stok yang dipesan.')
    check(image===''||(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image)&&image.length<80000))
-   const item={id:p?p.id:uid(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
+   const warranty=b.warranty===undefined?(p&&p.warranty||''):b.warranty
+   check(typeof warranty==='string'&&warranty.length<=200,'Garansi maksimal 200 karakter.')
+   const item={id:p?p.id:uid(),warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
    if(auto)db.pools[item.id]=links
    else delete db.pools[item.id]
    if(p)Object.assign(p,item);else db.products.push(item)

@@ -1,6 +1,10 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert')
 let db='',props={},auth=true
 const ctx={DriveApp:{createFile:(n,v)=>{if(v)db=v;return {getId:()=>'file'}},getFileById:()=>({getBlob:()=>({getDataAsString:()=>db}),setContent:s=>db=s})},Utilities:{getUuid:require('crypto').randomUUID,newBlob:()=>1,base64Decode:()=>[]},MailApp:{sendEmail:()=>{}},CacheService:{getScriptCache:()=>({get:k=>k.startsWith('admin')?(auth?'yes':null):null})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})}}
+const ownerMail='azzamfandy6@gmail.com'
+props['acct:'+ownerMail]=JSON.stringify({email:ownerMail,version:1,uid:'test'})
+ctx.CacheService.getScriptCache=()=>({get:k=>k==='email:'+'a'.repeat(72)?JSON.stringify({email:ownerMail,version:1}):null})
+Object.assign(ctx.Utilities,{base64Encode:b=>b.toString('base64'),computeHmacSha256Signature:(s,k)=>require('crypto').createHmac('sha256',k).update(s).digest()})
 vm.runInNewContext(fs.readFileSync('Code.gs','utf8'),ctx)
 const run=(action,d={})=>ctx.route({token:auth?'a'.repeat(72):'',action,...d})
 run('list');run('edit',{rev:0,title:'Spotify',category:'Music',description:'',price:20000,duration:'30',stock:1,image:''});run('toggle',{rev:1})
@@ -84,12 +88,24 @@ assert.throws(()=>update('counter',{count:200,original:100}))
 assert.equal(run('list',{visit:true}).visits,101)
 assert(run('list').categories.includes('Baru'))
 console.log('Auto delivery, duplicate protection, labels, counter and category OK')
+delete props['acct:'+ownerMail]
 const sessions=new Map()
 ctx.CacheService.getScriptCache=()=>({get:k=>sessions.get(k),put:(k,v)=>sessions.set(k,v),remove:k=>sessions.delete(k)})
-props.CLIENT_ID='test'
-let ghId=100
-ctx.UrlFetchApp={fetch:url=>({getContentText:()=>JSON.stringify(url.includes('access_token')?{access_token:'dummy'}:url.endsWith('/emails')?[{verified:true,email:'azzamfandy6@gmail.com'}]:{id:ghId,login:'user'+ghId})})}
-const signin=id=>{ghId=id;return run('login',{code:'test'})}
+let mailCode
+const signin=id=>{
+ const email=id===320687968?'azzamfandy6@gmail.com':id+'@example.org',proof='b'.repeat(64)
+ if(!props['acct:'+email]){
+  ctx.MailApp.sendEmail=m=>mailCode=m.body.match(/[0-9]{6}/)[0]
+  run('register',{email})
+  assert.throws(()=>run('register',{email}))
+  const d={email,proof,name:'test',code:mailCode}
+  assert.throws(()=>run('activate',{...d,code:'wrong'}))
+  run('activate',d)
+  assert.throws(()=>run('activate',d))
+  assert.throws(()=>run('login',{email,proof:'d'.repeat(64)}))
+ }
+ return run('login',{email,proof})
+}
 const alice=signin(100),bob=signin(200),boss=signin(320687968)
 const api=(token,action,data={})=>ctx.route({...data,action,token})
 assert(api(boss,'list').admin)
@@ -116,3 +132,10 @@ assert.equal(api(alice,'status',paid).invites.length,2)
 api(alice,'logout')
 assert.throws(()=>api(alice,'mine'))
 console.log('Account isolation, owner ID, sync, cart total and batch approval passed')
+const email=ownerMail,proof='e'.repeat(64)
+sessions.delete('mail:'+email)
+run('reset',{email})
+run('activate',{email,proof,code:mailCode})
+assert(!api(boss,'list').admin)
+assert(api(run('login',{email,proof}),'list').admin)
+console.log('Password reset revokes previous sessions')

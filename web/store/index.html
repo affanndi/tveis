@@ -15,8 +15,11 @@ article b{margin:3px 0 10px;font-size:20px}article s{font-size:13px;color:#75757
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.tags:empty{display:none}.tags span{background:#fff0db;color:#89420b;font-size:12px;font-weight:650;padding:3px 8px;border-radius:7px}.tags .special{background:#e9e7ff;color:#483aa2}
 dialog select{width:100%;margin:6px 0 12px}input[type=checkbox]{width:auto;accent-color:#171a20}fieldset{border:1px solid #ddd;border-radius:14px;margin:10px 0;min-width:0}legend{font-weight:650}#visits{display:block;margin:10px 0}#help{position:fixed;bottom:18px;right:16px;z-index:4;box-shadow:0 4px 20px #0002;border-radius:28px}footer{padding-bottom:56px}dialog textarea{resize:vertical}dialog .row{margin:10px 0}
 @media(max-width:560px){body{padding:0 12px}nav{gap:6px;padding:10px 0}nav strong{width:auto;font-size:16px}strong:before{padding:3px 5px;margin-right:4px}nav button{padding:9px 7px;font-size:12px}main{gap:9px}article{padding:11px;font-size:13px}article b{font-size:17px}article p{font-size:12px}article button{padding:11px 3px;font-size:12px}article .icon{width:34px;height:34px;border-radius:10px}article em{font-size:10px;padding:4px 6px}article .row{gap:3px}.tags span{font-size:10px}h1{font-size:30px;margin-top:23px}section{margin:16px 0}#admin button{font-size:13px;padding:9px}}
+
+nav{gap:7px}nav button{padding:9px 12px;font-size:14px}.storeName{font-weight:650;font-size:13px;color:#51575d}.detailPic{padding:20px;border-radius:18px;background:#f5f6f2;display:grid;place-items:center;margin:18px 0}.detailPic .icon{width:100px;height:100px;object-fit:contain;border-radius:22px}.actions{display:flex;gap:6px;margin-top:8px}.actions button{flex:1;min-width:0;font-size:13px;padding:10px 2px}.actions button:last-child{flex:0 0 42px}.cartItem{border-bottom:1px solid #ddd;padding:14px 0}.cartItem .row{margin:6px 0}.cartItem button{padding:7px 14px}.cartItem b{flex:1}.cartItem small{display:block}#cartBtn{background:#e7fac7;border:0}.wide{width:100%;margin:6px 0}.brand{font-size:12px;font-weight:700;letter-spacing:1px}article h3,article .icon{cursor:pointer}
+@media(max-width:620px){nav strong{width:100%;font-size:18px;margin-bottom:4px}nav{padding:10px 0;gap:5px}nav button{padding:8px;font-size:12px}nav #account{margin-left:auto}.actions button{font-size:12px}.actions button:last-child{flex-basis:34px}}
 </style>
-<nav><strong>AffanStore.</strong><button onclick="historyBox()">Pesanan</button><button id="account" hidden></button></nav>
+<nav><strong>AffanStore Premium</strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
 <h1>Aplikasi premium pilihanmu.</h1><p>Pilih paket, bayar lewat QRIS, lalu kirim bukti untuk diperiksa admin.</p>
 <small id="visits"></small><div id="note" role="status"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Kategori"></select></section>
 <div id="admin"></div><main></main><button id="help" class="primary" onclick="support()">☏ Bantuan</button><footer><small>AffanStore Premium · Cilacap</small></footer>
@@ -25,7 +28,7 @@ dialog select{width:100%;margin:6px 0 12px}input[type=checkbox]{width:auto;accen
 <script>
 const apiURL='https://script.google.com/macros/s/AKfycbyKr7WApUiZLbggNER-5yj-kTbGYBsO7sYg1xqdw8QL_jGKzFH4XMgNURzkLMjko3lf/exec', $=s=>document.querySelector(s), box=$('dialog'),wa='https://wa.me/6285875080781?text=',merchant='00020101021126610016ID.CO.SHOPEE.WWW01189360091800227233600208227233600303UMI51440014ID.CO.QRIS.WWW0215ID10264826637170303UMI5204565153033605802ID5910affanstore6007CILACAP61055325362070703A016304F3D6'
 const money=n=>'Rp'+n.toLocaleString('id-ID'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-let state={products:[]},manage=false,timer,token=sessionStorage.affan||''
+let cart=[],state={products:[]},manage=false,timer,token=sessionStorage.affan||''
 const examples=[['Canva Pro','Desain',15000,20,'Template dan alat desain untuk konten kreatif.'],['CapCut Pro','Video',25000,12,'Edit video dengan efek dan fitur premium.'],['Spotify Premium','Musik',20000,8,'Dengarkan musik tanpa jeda iklan.']].map(([title,category,price,stock,description])=>({title,category,price,available:stock,description,duration:'1 bulan'}))
 const domains='canva capcut spotify youtube netflix chatgpt openai adobe microsoft apple disneyplus viu figma notion zoom grammarly primevideo vidio crunchyroll gemini.google github discord telegram picsart duolingo roblox'.split(' ')
 function icon(p){
@@ -66,26 +69,75 @@ async function load(){
  state=await call('list',{visit:!sessionStorage.visitCounted})
  sessionStorage.visitCounted='1'
  }
+ if(!state.user&&!state.admin&&token&&!state.demo){token='';delete sessionStorage.affan}
+ cart=state.demo?[]:state.user?state.cart:JSON.parse(localStorage.guestBasket||'[]')
+ $('#cartBtn').hidden=!!state.demo
+ $('#profile').hidden=!state.user
  if(!state.admin)manage=false
  else if(!state.demo)manage=true
  $('#visits').textContent=state.hidden||state.demo?'':(state.visits||0).toLocaleString('id-ID')+' kunjungan'+(state.adjusted?' · angka disesuaikan pemilik':'')
  $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Belum menerima pesanan.':state.open?'':'Toko sedang tutup.'
  const account=$('#account')
- account.hidden=false
+ account.hidden=!!state.user&&!state.admin
  account.textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
  account.onclick=state.admin?()=>{manage=!manage;render()}:state.client?login:preview
  $('#filter').innerHTML='<option value="">Semua kategori</option>'+[...new Set(state.products.map(p=>p.category))].map(x=>'<option>'+esc(x)+'</option>').join('')
  render()
+ if(state.user&&localStorage.guestBasket){
+  const guest=JSON.parse(localStorage.guestBasket)
+  if(guest.length&&confirm('Gabungkan keranjang tamu dari browser ini ke akun @'+state.user.login+'?')){
+   const merged=[...cart,...guest.filter(id=>state.products.some(p=>p.id===id))]
+   if(merged.length>30)return alert('Keranjang gabungan melebihi 30 item.')
+   await setCart(merged);delete localStorage.guestBasket
+  }
+ }
 }
 function render(){
+ cartCount()
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk GitHub'
  $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="categoriesBox()">Kategori</button><button onclick="counterBox()">Kunjungan</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
- $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row">'+icon(p)+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3>'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+money(p.price)+'</b>'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang →</button>')+'</article>').join('')||'Belum ada produk yang cocok.'
+ $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em>'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
 }
 $('#query').oninput=$('#filter').onchange=render
-function buy(i){
+function profileBox(){
+ modal('<h2>Akun saya</h2><b>@'+esc(state.user.login)+'</b><p>'+esc(state.user.email)+'</p><div class="stack"><button onclick="historyBox()">Riwayat pesanan</button><button onclick="cartBox()">Keranjang saya</button><button onclick="support()">'+(state.admin?'Chat pelanggan':'Riwayat bantuan')+'</button><button onclick="logout()">Keluar</button></div>')
+}
+function details(i){
  const p=state.products[i]
+ modal('<div class="brand">AFFANSTORE PREMIUM</div><div class="detailPic">'+icon(p)+'</div><h2>'+esc(p.title)+'</h2><div class="row"><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><em>Stok '+p.available+'</em></div><p>'+esc(p.description?.trim()||('Paket '+p.title+' kategori '+p.category+' untuk '+p.duration+'.'))+'</p><h3>'+(p.normal?'<s>'+money(p.normal)+'</s> ':'')+money(p.price)+'</h3>'+(state.demo?'':'<button class="wide" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>+ Keranjang</button>')+'<button class="primary wide" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>')
+}
+function cartCount(){$('#cartBtn').textContent='Keranjang ('+cart.length+')'}
+function basket(){
+ return cart.map(id=>state.products.find(p=>p.id===id)).filter(Boolean)
+}
+async function setCart(ids){
+ if(state.user)await call('cart',{before:cart,ids})
+ else localStorage.guestBasket=JSON.stringify(ids)
+ cart=ids;cartCount();cartBox()
+}
+async function alter(i,n){
+ const p=state.products[i],ids=basket().map(x=>x.id)
+ if(n>0){
+  if(ids.length>=30||ids.filter(id=>id===p.id).length>=p.available)return alert('Stok atau batas keranjang tercapai.')
+  ids.push(p.id)
+ }else if(ids.includes(p.id))ids.splice(ids.indexOf(p.id),1)
+ await setCart(ids)
+}
+function cartBox(){
+ const items=basket(),total=items.reduce((n,p)=>n+p.price,0)
+ let blocked=!items.length||!state.open||cart.length!==items.length||total>10000000
+ const rows=[...new Set(items)].map(p=>{
+  const qty=items.filter(x=>x===p).length,i=state.products.indexOf(p)
+  if(qty>p.available)blocked=true
+  return '<div class="cartItem"><div class="row">'+icon(p)+'<b>'+esc(p.title)+'</b><span>'+money(qty*p.price)+'</span></div><small>'+esc(p.category)+' · '+esc(p.duration)+' · Stok '+p.available+'</small><div class="row"><button onclick="alter('+i+',-1)">−</button>'+qty+'<button onclick="alter('+i+',1)" '+(qty>=p.available?'disabled':'')+'>+</button><button onclick="removeLine('+i+')">Hapus</button></div></div>'
+ }).join('')
+ modal('<h2>Keranjang</h2><div class="storeName">AffanStore Premium</div>'+(!state.user?'<p>Keranjang tamu tersimpan di browser ini. Masuk untuk menyimpan belanja di akun.</p><button onclick="login()">Masuk GitHub</button>':'')+(rows||'<p>Belum ada produk.</p>')+(cart.length!==items.length?'<button onclick="setCart(basket().map(p=>p.id))">Bersihkan produk yang dihapus</button>':'')+'<h3>Total '+money(total)+'</h3>'+(blocked&&items.length?'<p>Periksa stok, status toko, atau batas total Rp10 juta.</p>':'')+'<button class="wide primary" onclick="buy(-1)" '+(blocked?'disabled':'')+'>Checkout</button><button class="wide" onclick="box.close()">Lanjut belanja</button>')
+}
+function removeLine(i){setCart(basket().filter(x=>x!==state.products[i]).map(x=>x.id))}
+function buy(i){
+ const items=basket(),bulk=i===-1
+ const p=bulk?{title:'Keranjang',duration:items.length+' item',price:items.reduce((n,x)=>n+x.price,0),description:items.map(x=>x.title+' · '+x.duration+' · '+money(x.price)).join('\n')}:state.products[i]
  const test=state.demo&&location.hash==='#uji'
  modal(icon(p)+'<h2>'+esc(p.title)+'</h2><p>'+esc(p.duration)+' · '+money(p.price)+'</p><p>'+esc(p.description)+'</p>'+
  '<form><label>Nama pembeli<input name="name" required maxlength="60" autocomplete="name" placeholder="Nama kamu"></label>'+
@@ -94,6 +146,7 @@ function buy(i){
  '<small>'+(test?'Uji pindai saja. QRIS asli, jangan transfer. Data tidak dikirim.':state.demo?'Simulasi saja. Data tidak dikirim.':'Kontak dan bukti pembayaran disimpan untuk memproses pesanan.')+'</small>'+
  '<button class="primary">'+(test?'Uji QRIS':state.demo?'Lihat simulasi':'Lanjut bayar')+' · '+money(p.price)+'</button></form>')
  const f=$('form')
+ if(state.user){f.elements.contact.value=state.user.email;f.elements.namedItem('name').value=state.user.login}
  f.oninput=e=>e.target.setCustomValidity('')
  f.onsubmit=async e=>{
  e.preventDefault()
@@ -107,20 +160,23 @@ function buy(i){
  if(test)drawQR(p.price)
  return
  }
- const {id,key,number}=await call('order',{name,email,phone,note,pid:p.id,price:p.price})
- localStorage.affanOrders=JSON.stringify([{id,key,number},...saved()].slice(0,30))
+ const {id,key,number}=await call('order',{name,email,phone,note,pid:p.id,ids:bulk?cart:undefined,price:p.price})
+ if(bulk){cart=[];cartCount();if(!state.user)delete localStorage.guestBasket}
+ if(state.user)state.mine.unshift({id,key,number,title:p.title,price:p.price,status:'Bayar'})
+ else localStorage.affanOrders=JSON.stringify([{id,key,number},...saved()].slice(0,30))
  track({id,key,number})
  }
 }
-const saved=()=>JSON.parse(localStorage.affanOrders||'[]')
+const saved=()=>state.user?state.mine:JSON.parse(localStorage.affanOrders||'[]')
 function preview(){
  modal('<h2>Masuk GitHub</h2><p>Login pemilik belum tersambung. Dashboard asli hanya muncul setelah akun pemilik terverifikasi.</p><button onclick="samplePanel()">Pratinjau Dashboard</button>')
 }
 function samplePanel(){
  modal('<h2>Dashboard</h2><em>Contoh · tanpa akses admin</em><h3>1 penjualan · Rp15.000</h3><div class="row"><button onclick="historyBox()">Cari pesanan</button><button onclick="support()">Ruang bantuan</button></div><h3>Produk</h3>'+examples.map(p=>'<p>'+esc(p.title)+' · '+money(p.price)+' · Stok '+p.available+'</p>').join('')+'<small>Pengaturan stok, balasan dan ACC memerlukan login pemilik.</small>')
 }
-function historyBox(){
- modal('<h2>Cek pesanan</h2><form><label>Nomor pesanan<input name="number" placeholder="AF-…" required></label><label>Kode akses pribadi<input name="pin" required autocomplete="off"></label><button class="primary">Cari pesanan</button></form>'+(state.demo?'<p>Contoh · AF-DEMO-1 / uji</p>':'<h3>Di perangkat ini</h3>'+saved().map((o,i)=>'<button onclick="track(saved()['+i+'])">'+esc(o.number||o.id)+'</button>').join(' ')))
+async function historyBox(){
+ if(state.user)state.mine=await call('mine')
+ modal('<h2>Cek pesanan</h2><form><label>Nomor pesanan<input name="number" placeholder="AF-…" required></label><label>Kode akses pribadi<input name="pin" required autocomplete="off"></label><button class="primary">Cari pesanan</button></form>'+(state.demo?'<p>Contoh · AF-DEMO-1 / uji</p>':'<h3>'+(state.user?'Riwayat akun':'Di perangkat ini')+'</h3><div class="stack">'+saved().map((o,i)=>'<button onclick="track(saved()['+i+'])">'+esc(o.number||o.id)+(o.title?'<br>'+esc(o.title)+' · '+money(o.price)+' · '+esc(o.status):'')+'</button>').join(' ')+'</div>'))
  $('form').onsubmit=async e=>{
   e.preventDefault()
   const number=e.target.elements.number.value.trim().toUpperCase(),pin=e.target.elements.pin.value.trim()
@@ -135,8 +191,8 @@ async function inbox(){
 async function support(id){
  if(state.admin&&!id)return inbox()
  const demo=state.demo,admin=state.admin
- let ref=admin?{room:id}:JSON.parse(localStorage.affanRoom||'{}')
- modal('<h2>Ruang bantuan</h2>'+(admin?'<button onclick="inbox()">← Semua chat</button>':'<small>'+(demo?'Chat belum tersambung. Kirim pesan melalui WhatsApp.':'Riwayat tersimpan untuk browser ini. Jangan kirim PIN, sandi, atau kode akses.')+'</small>')+'<div id="thread" aria-live="polite"></div><form><textarea required maxlength="700" name="message" placeholder="Tulis pesan atau nomor pesanan…"></textarea><button class="primary">'+(demo?'Lanjut ke WhatsApp ↗':'Kirim')+'</button></form><small id="delivery"></small>')
+ let ref=admin?{room:id}:state.user?{room:state.room}:JSON.parse(localStorage.affanRoom||'{}')
+ modal('<h2>Ruang bantuan</h2>'+(admin?'<button onclick="inbox()">← Semua chat</button>':'<small>'+(demo?'Chat belum tersambung. Kirim pesan melalui WhatsApp.':state.user?'Chat tersimpan di akunmu. Jangan kirim PIN atau sandi.':'Riwayat tersimpan untuk browser ini. Jangan kirim PIN, sandi, atau kode akses.')+'</small>')+'<div id="thread" aria-live="polite"></div><form><textarea required maxlength="700" name="message" placeholder="Tulis pesan atau nomor pesanan…"></textarea><button class="primary">'+(demo?'Lanjut ke WhatsApp ↗':'Kirim')+'</button></form><small id="delivery"></small>')
  const pane=$('#thread'),f=$('form')
  let last=-1,waiting=false
  async function sync(text){
@@ -144,7 +200,7 @@ async function support(id){
   waiting=true
   try{
    const data=await call(text?'message':'room',{...ref,text})
-   if(data.secret){ref={room:data.room,secret:data.secret};localStorage.affanRoom=JSON.stringify(ref)}
+   if(state.user&&!admin){state.room=data.room;ref={room:data.room}}else if(data.secret){ref={room:data.room,secret:data.secret};localStorage.affanRoom=JSON.stringify(ref)}
    if(!pane.isConnected)return
    if(text)f.reset()
    $('#delivery').textContent=data.failed?'Pesan tersimpan. Notifikasi email gagal.':'Room #'+data.room.slice(0,8)
@@ -220,7 +276,7 @@ function linkNote(value){
 }
 function deliveryPanel(o){
  if(o.status!=='Disetujui')return ''
- return (o.invite?'<section class="delivery"><b>Link undanganmu</b><p>'+linkNote(o.invite)+'</p><small>Gunakan sendiri dan jangan bagikan link ini.</small></section>':'')+'<section class="delivery"><b>Catatan dari admin</b><p>'+(o.delivery?linkNote(o.delivery):'Belum ada catatan. Cek kembali nanti.')+'</p></section>'
+ return (o.invites?.length?o.invites.map(x=>'<section class="delivery"><b>'+esc(x.title)+'</b><p>'+linkNote(x.url)+'</p></section>').join(''):o.invite?'<section class="delivery"><b>Link undanganmu</b><p>'+linkNote(o.invite)+'</p><small>Gunakan sendiri dan jangan bagikan link ini.</small></section>':'')+'<section class="delivery"><b>Catatan dari admin</b><p>'+(o.delivery?linkNote(o.delivery):'Belum ada catatan. Cek kembali nanti.')+'</p></section>'
 }
 async function track(ref){
  const o=await call('status',ref)
@@ -286,7 +342,7 @@ function edit(i){
  change('edit',{...d,pid:p.id,image,price:+d.price,normal:+d.normal,stock:+d.stock,auto,links})}
 }
 function ordersBox(){
- modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor pesanan atau nama">'+state.orders.map((o,i)=>'<div class="entry"><hr><b>'+esc(o.title)+' · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.invite?'Link sudah dikirim':state.products.find(p=>p.id===o.pid)?.auto&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
+ modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor pesanan atau nama">'+state.orders.map((o,i)=>'<div class="entry"><hr><b>'+esc(o.title)+' · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.invite?'Link sudah dikirim':state.products.some(p=>p.auto&&(o.lines||[o]).some(x=>x.pid===p.id))&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status].join('\n'))+'</p><div class="row">'+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
  $('#findOrder').oninput=e=>document.querySelectorAll('.entry').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()))
 }
 function writeNote(i){
@@ -303,6 +359,6 @@ function writeNote(i){
   if(state.admin)ordersBox()
  }
 }
-function decide(i,accept){const auto=state.products.find(p=>p.id===state.orders[i].pid)?.auto;if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?'+(auto?' Satu link langsung diberikan ke pembeli.':''):'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
+function decide(i,accept){const auto=state.products.some(p=>p.auto&&(state.orders[i].lines||[state.orders[i]]).some(x=>x.pid===p.id));if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?'+(auto?' Link diberikan untuk tiap item otomatis.':''):'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
 load().catch(e=>$('#note').textContent='Gagal memuat toko. '+e.message)
 </script></html>

@@ -22,13 +22,20 @@ function route(b){
   const auth=JSON.parse(UrlFetchApp.fetch('https://github.com/login/oauth/access_token',{method:'post',headers:{Accept:'application/json'},payload:{client_id:client,client_secret:props.getProperty('CLIENT_SECRET'),code:b.code,redirect_uri:site,code_verifier:b.verifier}}).getContentText())
   check(auth.access_token)
   const get=path=>JSON.parse(UrlFetchApp.fetch('https://api.github.com/user'+path,{headers:{Authorization:'Bearer '+auth.access_token}}).getContentText())
-  check(get('').id===320687968&&get('/emails').some(x=>x.verified&&x.email.toLowerCase()===owner))
+  const profile=get(''),emails=get('/emails').filter(x=>x.verified)
+  check(profile.id&&emails.length,'Verifikasi email GitHub dulu.')
+  const isOwner=profile.id===320687968&&emails.some(x=>x.email.toLowerCase()===owner)
+  const account={uid:'gh-'+profile.id,login:profile.login,email:(emails.find(x=>x.primary)||emails[0]).email}
   const token=uid()+uid()
-  cache.put('admin'+token,'yes',3600)
+  cache.put('user'+token,JSON.stringify(account),3600)
+  if(isOwner)cache.put('admin'+token,'yes',3600)
   return token
  }
  const admin=typeof b.token==='string'&&b.token.length===72&&cache.get('admin'+b.token)==='yes'
- if(a==='logout'){if(admin)cache.remove('admin'+b.token);return true}
+ const user=typeof b.token==='string'&&b.token.length===72?JSON.parse(cache.get('user'+b.token)||'null'):null
+ const accountId=user?user.uid:null
+ if(a==='logout'){if(user)cache.remove('user'+b.token);if(admin)cache.remove('admin'+b.token);return true}
+ if(b.token&&!admin&&!user&&a!=='list')check(false,'Sesi habis. Silakan masuk lagi.')
  let id=props.getProperty('DB')
  if(!id){
   id=DriveApp.createFile('AffanStore-private.json',JSON.stringify({open:false,products:[],orders:[],rev:0})).getId()
@@ -37,19 +44,29 @@ function route(b){
  const file=DriveApp.getFileById(id),db=JSON.parse(file.getBlob().getDataAsString())
  const save=()=>{db.rev++;file.setContent(JSON.stringify(db))}
  db.rooms=db.rooms||[]
+ db.carts=db.carts||{}
+ const cart=accountId?db.carts[accountId]||[]:[]
+ const mine=()=>db.orders.filter(o=>accountId&&o.accountId===accountId).map(o=>({id:o.id,key:o.key,title:o.title,price:o.price,number:o.number,status:o.status==='Bayar'&&o.until<=now?'Kedaluwarsa':o.status}))
+ if(a==='cart'){
+  check(user&&Array.isArray(b.ids)&&b.ids.length<=30&&b.ids.every(pid=>db.products.some(x=>x.id===pid)),'Keranjang tidak valid.')
+  check(JSON.stringify(b.before)===JSON.stringify(cart),'Keranjang berubah. Muat ulang halaman.')
+  db.carts[accountId]=b.ids
+  file.setContent(JSON.stringify(db));return b.ids
+ }
+ if(a==='mine'){check(user);return mine()}
  if(a==='inbox'){
   check(admin)
   return db.rooms.map(r=>({id:r.id,last:r.last,unread:r.unread,preview:r.messages[r.messages.length-1].text.slice(0,80)})).sort((x,y)=>y.last-x.last)
  }
  if(a==='room'||a==='message'){
-  let room=db.rooms.find(r=>r.id===b.room)
-  const fresh=!b.room&&a==='message'&&!admin
+  let room=db.rooms.find(r=>user&&!admin?r.accountId===accountId:r.id===b.room)
+  const fresh=!room&&!b.room&&a==='message'&&!admin
   if(fresh){
    check(db.rooms.filter(r=>r.created>now-3600000).length<25,'Bantuan sedang sibuk. Hubungi WhatsApp.')
-   room={id:uid(),key:uid()+uid(),created:now,messages:[]}
+   room={accountId,id:uid(),key:uid()+uid(),created:now,messages:[]}
    db.rooms.push(room)
   }
-  check(room&&(fresh||admin||room.key===b.secret))
+  check(room&&(fresh||admin||(room.accountId?room.accountId===accountId:room.key===b.secret)))
   if(a==='message'){
    check(typeof b.text==='string'&&b.text.trim()&&b.text.length<=700,'Pesan harus 1–700 karakter.')
    check(admin||!room.last||now-room.last>=3000,'Tunggu 3 detik.')
@@ -64,9 +81,10 @@ function route(b){
     file.setContent(JSON.stringify(db))
    }
   }else if(admin&&room.unread){room.unread=false;file.setContent(JSON.stringify(db))}
-  return {room:room.id,secret:fresh?room.key:undefined,messages:room.messages,failed:room.failed}
+  return {room:room.id,secret:fresh&&!user?room.key:undefined,messages:room.messages,failed:room.failed}
  }
- const held=p=>db.orders.filter(o=>o.pid===p.id&&(o.status==='Diperiksa'||o.status==='Bayar'&&o.until>now)).length
+ const items=o=>o.lines||[{pid:o.pid,title:o.title}]
+ const held=p=>db.orders.filter(o=>o.status==='Diperiksa'||o.status==='Bayar'&&o.until>now).reduce((sum,o)=>sum+items(o).filter(x=>x.pid===p.id).length,0)
  db.pools=db.pools||{}
  db.categories=[...new Set(['Private','Sharing','Invite team',...(db.categories||[]),...db.products.map(p=>p.category)])]
  db.visits=db.visits||0
@@ -75,7 +93,7 @@ function route(b){
   file.setContent(JSON.stringify(db))
  }
  const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
- if(a==='list')return {categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,client,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
+ if(a==='list')return {user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,client,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders:[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')
@@ -84,13 +102,23 @@ function route(b){
   return {id:item.id,key:item.key,number:item.number}
  }
  if(a==='order'){
-  check(db.open&&p&&p.price===b.price&&p.stock>held(p),'Stok atau harga berubah. Muat ulang toko.')
+  const ids=b.ids||[b.pid]
+  check(db.open&&Array.isArray(ids)&&ids.length&&ids.length<=30,'Keranjang kosong atau toko tutup.')
+  if(b.ids&&user)check(JSON.stringify(ids)===JSON.stringify(cart),'Keranjang berubah. Segarkan halaman.')
+  const lines=ids.map(pid=>{
+   const product=db.products.find(x=>x.id===pid)
+   check(product&&product.stock-held(product)>=ids.filter(x=>x===pid).length,'Stok berubah. Muat ulang toko.')
+   return {pid,title:product.title+' · '+product.duration,price:product.price}
+  })
+  const total=lines.reduce((sum,x)=>sum+x.price,0)
+  check(total===b.price&&total<=10000000,'Periksa harga atau batas pembayaran Rp10 juta.')
   const {email='',phone='',note=''}=b
   check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&typeof note==='string'&&note.length<=300&&typeof email==='string'&&typeof phone==='string'&&
     ((/^628\d{7,12}$/.test(phone)&&!email)||(!phone&&/^[^\s@]+@[^\s@]+\.\w+$/.test(email)&&email.length<120)),'Periksa data pembeli.')
   check(!db.orders.some(x=>((phone&&x.phone===phone)||(email&&x.email.toLowerCase()===email.toLowerCase()))&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
   check(db.orders.filter(x=>x.time>now-60000).length<15,'Silakan coba lagi nanti.')
-  const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),pid:p.id,title:p.title+' · '+p.duration,price:p.price,name:b.name,email,phone,note,status:'Bayar',time:now,until:now+900000}
+  const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),accountId,lines,pid:lines[0].pid,title:lines.map(x=>x.title).join(' + '),price:total,name:b.name,email,phone,note,status:'Bayar',time:now,until:now+900000}
+  if(user&&b.ids)db.carts[accountId]=[]
   db.orders.unshift(item);save();return item
  }
  if(a==='status'||a==='proof'){
@@ -103,7 +131,7 @@ function route(b){
    o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
    try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+(o.number||o.id),body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
   }
-  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
+  return {number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invites:o.status==='Disetujui'?o.invites||[]:[],invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
  }
  check(admin)
  if(a==='delivery'){
@@ -114,14 +142,19 @@ function route(b){
  }else if(a==='decide'){
   check(o&&o.status==='Diperiksa','Pesanan sudah diproses')
   if(b.accept===true){
-   const product=db.products.find(x=>x.id===o.pid)
+   o.invites=[]
+   for(const line of items(o)){
+   const product=db.products.find(x=>x.id===line.pid)
    check(product&&product.stock>0,'Stok habis')
    if(product.auto){
     const pool=db.pools[product.id]
     check(pool&&pool.length===product.stock,'Periksa stok undangan.')
-    o.invite=pool.shift()
+    o.invites.push({title:line.title,url:pool.shift()})
    }
-   product.stock--;o.status='Disetujui'
+   product.stock--
+   }
+   if(o.invites.length)o.invite=o.invites.map(x=>x.url).join('\n')
+   o.status='Disetujui'
   }else o.status='Ditolak'
  }else{
   check(db.rev===b.rev,'Data berubah. Muat ulang dashboard.')
@@ -146,7 +179,7 @@ function route(b){
    if(p&&held(p))check(!!p.auto===auto,'Selesaikan pesanan aktif sebelum beralih mode.')
    const stock=auto?links.length:b.stock
    if(auto){
-    const used=new Set(db.orders.map(x=>x.invite).filter(Boolean))
+    const used=new Set(db.orders.flatMap(x=>x.invites?x.invites.map(y=>y.url):[x.invite]).filter(Boolean))
     for(const [pid,pool] of Object.entries(db.pools))if(!p||pid!==p.id)for(const link of pool)used.add(link)
     for(const link of links){
      check(typeof link==='string'&&link.length<=2048&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,63}(?:[/?#][^\s<>"'\\]*)?$/.test(link),'Gunakan link HTTPS lengkap, satu per baris.')

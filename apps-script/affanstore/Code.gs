@@ -84,7 +84,14 @@ function route(b){
  db.rooms=db.rooms||[]
  db.carts=db.carts||{}
  const cart=accountId?db.carts[accountId]||[]:[]
- const mine=()=>db.orders.filter(o=>accountId&&o.accountId===accountId).map(o=>({id:o.id,key:o.key,title:o.title,price:o.price,number:o.number,status:o.status==='Bayar'&&o.until<=now?'Kedaluwarsa':o.status}))
+ const summary=o=>({id:o.id,key:o.key,title:o.title,price:o.price,number:o.number,time:o.time,rating:o.rating||0,
+  lines:(o.lines||[]).map(x=>({title:x.title,price:x.price,pid:x.pid,category:x.category||''})),
+  status:o.status==='Bayar'&&o.until<=now?'Kedaluwarsa':o.status})
+ const mine=()=>db.orders.filter(o=>accountId&&o.accountId===accountId).map(summary)
+ if(a==='guestOrders'){
+  check(Array.isArray(b.refs)&&b.refs.length<=30)
+  return b.refs.map(ref=>db.orders.find(o=>!o.accountId&&o.id===ref.id&&o.key===ref.key)).filter(Boolean).map(summary)
+ }
  if(a==='cart'){
   check(user&&Array.isArray(b.ids)&&b.ids.length<=30&&b.ids.every(pid=>db.products.some(x=>x.id===pid)),'Keranjang tidak valid.')
   check(JSON.stringify(b.before)===JSON.stringify(cart),'Keranjang berubah. Muat ulang halaman.')
@@ -150,7 +157,7 @@ function route(b){
   const lines=ids.map(pid=>{
    const product=db.products.find(x=>x.id===pid)
    check(product&&product.stock-held(product)>=ids.filter(x=>x===pid).length,'Stok berubah. Muat ulang toko.')
-   return {pid,warranty:product.warranty||"",title:product.title+' · '+product.duration,price:product.price}
+   return {pid,category:product.category,warranty:product.warranty||"",title:product.title+' · '+product.duration,price:product.price}
   })
   const total=lines.reduce((sum,x)=>sum+x.price,0)
   check(total===b.price&&total<=10000000,'Periksa harga atau batas pembayaran Rp10 juta.')
@@ -180,7 +187,7 @@ function route(b){
    o.proof=DriveApp.createFile(blob).getId();o.status='Diperiksa';save()
    try{MailApp.sendEmail({to:owner,subject:'Periksa pembayaran '+(o.number||o.id),body:[o.title,'Rp'+o.price,o.name,o.phone||o.email,'Catatan: '+(o.note||'-'),'Cek mutasi sebelum ACC di '+site].join('\n'),attachments:[blob]})}catch(e){o.mailFailed=true;save()}
   }
-  return {rating:o.rating||0,warranties:(o.lines||[]).filter(x=>x.warranty).map(x=>x.title+" · "+x.warranty),number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invites:o.status==='Disetujui'?o.invites||[]:[],invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
+  return {...summary(o),warranties:(o.lines||[]).filter(x=>x.warranty).map(x=>x.title+" · "+x.warranty),number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invites:o.status==='Disetujui'?o.invites||[]:[],invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
  }
  check(admin)
  if(a==='delivery'){

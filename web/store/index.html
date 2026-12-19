@@ -125,6 +125,15 @@ dialog:has(#orderList){width:min(96%,590px)}
 .fulfilled{background:#e9f9ef;color:#135639;border-radius:16px;padding:16px;margin:10px 0}
 .fulfilled p{margin:4px 0;color:inherit}.fulfilled.pending{background:#fff5de;color:#774d12}
 .emailState{font-size:13px;display:block;margin:8px 0}
+#privateNotes h2{margin:8px 0 12px}
+#privateNotes .sourceCard{border:1px solid var(--line);border-radius:15px;padding:15px;margin-top:12px}
+#privateNotes .sourceCard h3{margin:3px 0 6px;line-height:1.25}
+#privateNotes .sourceCard p{white-space:pre-wrap;margin:10px 0}
+#privateNotes .row{gap:6px}
+#privateNotes .row>*{font-size:14px;padding:9px 12px}
+#privateNotes .sourcePrice{color:#175e44;font-weight:650}
+#privateNotes .danger{color:#ac233a}
+#privateNotes .brand{letter-spacing:.4px}
 </style>
 <nav><strong>Affan <span>Store</span><small>Tempatnya langganan aplikasi murah di sini.</small></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
 <header class="hero">
@@ -206,7 +215,7 @@ function icon(p){
  return '<span class="icon" role="img" aria-label="'+esc(name||'Aplikasi')+'">'+fallback+logo+custom+'</span>'
 }
 function modal(html){clearInterval(timer);$('#body').innerHTML=html;box.showModal();box.scrollTop=0}
-box.onclose=()=>clearInterval(timer)
+box.onclose=()=>{clearInterval(timer);if($('#privateNotes'))$('#body').replaceChildren()}
 window.onunhandledrejection=e=>alert(e.reason.message||'Gagal. Coba lagi.')
 async function call(action,data={}){
  document.body.classList.add('busy')
@@ -290,7 +299,7 @@ function render(){
  cartCount()
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
- $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="categoriesBox()">Kategori</button><button onclick="counterBox()">Kunjungan</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
+ $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="categoriesBox()">Kategori</button><button onclick="sourceBook()">Catatan pemasok</button><button onclick="counterBox()">Kunjungan</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
  $('main').innerHTML=state.products.map((p,i)=>($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em class="'+(p.available?'':'sold')+'">'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
 }
 $('#query').oninput=$('#filter').onchange=render
@@ -622,6 +631,56 @@ async function sendOrderEmail(i){
  alert('Salinan pesanan telah dikirim ke '+o.email+'.')
  await load()
  if(state.admin)ordersBox()
+}
+async function sourceBook(){
+ if(!state.admin)return
+ modal('<div id="privateNotes"><h2>Catatan pemasok</h2><p>Memuat catatan pribadi…</p></div>')
+ const pane=$('#privateNotes')
+ const active=()=>pane.isConnected&&box.open&&state.admin
+ let notes,query=''
+ const head='<span class="brand">PRIBADI · HANYA PEMILIK</span>'
+ async function changeNote(action,data){
+  if(!active())return
+  try{notes=await call(action,data);if(active()){query='';listNotes()}}
+  catch(error){if(active())alert(error.message)}
+ }
+ function listNotes(){
+  pane.innerHTML=head+'<h2>Catatan pemasok</h2><small>Simpan tempat membeli paket. Informasi ini tidak ikut dikirim ke pembeli.</small><div class="row"><button class="primary" id="addSource">+ Tambah catatan</button></div><input type="search" id="sourceSearch" aria-label="Cari catatan" placeholder="Cari aplikasi, channel, atau catatan"><div id="sourceList"></div>'
+  const search=$('#sourceSearch'),list=$('#sourceList')
+  search.value=query
+  search.oninput=()=>{
+   query=search.value
+   list.innerHTML=notes.map((n,i)=>{
+    if(![n.app,n.source,n.url,n.memo].join(' ').toLowerCase().includes(query.trim().toLowerCase()))return ''
+    return '<div class="sourceCard"><small>'+esc(n.source)+'</small><h3>'+esc(n.app)+'</h3>'+(n.cost!==null?'<span class="sourcePrice">Modal '+money(n.cost)+'</span>':'')+(n.memo?'<p>'+esc(n.memo)+'</p>':'')+'<div class="row">'+(n.url?'<a class="primary" href="'+esc(n.url)+'" target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>':'')+'<button data-edit="'+i+'">Edit</button><button class="danger" data-drop="'+i+'">Hapus</button></div><small>Diperbarui '+new Date(n.updated).toLocaleDateString('id-ID')+'</small></div>'
+   }).join('')||'<p>'+(notes.length?'Tidak ditemukan.':'Belum ada catatan. Tambahkan sumber pembelian pertamamu.')+'</p>'
+  }
+  list.onclick=e=>{
+   const d=e.target.dataset
+   if(d.edit!==undefined)return editNote(notes[d.edit])
+   if(d.drop!==undefined){
+    const n=notes[d.drop]
+    if(confirm('Hapus catatan '+n.app+' dari '+n.source+'?'))changeNote('deleteSource',{id:n.id,version:n.version})
+   }
+  }
+  $('#addSource').onclick=()=>editNote({})
+  search.oninput()
+  box.scrollTop=0
+ }
+ function editNote(n){
+  pane.innerHTML=head+'<h2>'+(n.id?'Edit catatan':'Tambah catatan')+'</h2><form autocomplete="off"><label>Aplikasi atau paket<input name="app" list="appOptions" maxlength="100" required placeholder="CapCut Pro · Private · 1 bulan"></label><datalist id="appOptions">'+state.products.map(p=>'<option value="'+esc([p.title,p.category,p.duration].join(' · '))+'"></option>').join('')+'</datalist><label>Nama toko atau channel<input name="source" required maxlength="120" placeholder="Nama pemasok"></label><label>Tautan pembelian (opsional)<input name="url" type="url" maxlength="600" placeholder="https://…"></label><label>Harga modal (Rp, opsional)<input name="cost" type="number" min="0" max="1000000000" step="1" placeholder="15000"></label><label>Catatan pribadi<textarea name="memo" rows="4" maxlength="2000" placeholder="Cara pesan, masa aktif, ketentuan garansi…"></textarea></label><small>Jangan simpan kata sandi atau OTP di sini.</small><button class="primary">Simpan catatan</button><button type="button">Kembali</button></form>'
+  const f=pane.querySelector('form')
+  for(const key of ['app','source','url','cost','memo'])f.elements.namedItem(key).value=n[key]??''
+  f.querySelector('button[type=button]').onclick=listNotes
+  f.onsubmit=e=>{
+   e.preventDefault()
+   const d=Object.fromEntries(new FormData(f))
+   changeNote('saveSource',{...d,id:n.id,version:n.version,cost:d.cost===''?null:Number(d.cost)})
+  }
+  box.scrollTop=0
+ }
+ try{notes=await call('sources');if(active())listNotes()}
+ catch(error){if(active())pane.textContent=error.message}
 }
 function ordersBox(){
  modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor, nama, atau jenis akun">'+state.orders.map((o,i)=>'<div class="entry"><hr>'+orderLines(o)+'<b>Total · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.rating?'★ '+o.rating+'/5':'',o.invite?'Link sudah dikirim':state.products.some(p=>p.auto&&(o.lines||[o]).some(x=>x.pid===p.id))&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status==='Disetujui'?(o.delivered?'Pembayaran berhasil · Data akun terkirim':'Pembayaran berhasil · Data akun diproses'):o.status].join('\n'))+'</p><div class="row">'+mailControl(o,i)+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))

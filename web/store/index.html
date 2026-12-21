@@ -148,6 +148,14 @@ dialog:has(#orderList){width:min(96%,590px)}
 #groupRows>div{padding:10px 0;border-bottom:1px solid var(--line)}#groupRows b{flex:1}
 #groupRows button{font-size:12px;padding:7px}
 @media(max-width:600px){#groups button{font-size:13px;padding:9px 14px}}
+#tierRows .tier{display:grid;grid-template-columns:1fr 1.35fr 38px;align-items:center;gap:6px}
+.tier input,.tier button{padding:10px 6px;min-width:0}
+.tier button{color:#ae2036}
+.steps.fixed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.steps.fixed button{border-radius:14px;padding:11px 4px;white-space:normal;overflow-wrap:anywhere}
+.steps.fixed strong{display:block;font-size:16px;letter-spacing:0;margin:0}
+.priceList{border-radius:14px;background:#f5f7ff;padding:8px 14px}
+.priceList div{display:flex;justify-content:space-between;padding:6px 0;gap:8px}
 </style>
 <nav><strong>Affan <span>Store</span><small>Tempatnya langganan aplikasi murah di sini.</small></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
 <header class="hero">
@@ -360,9 +368,14 @@ $('#query').oninput=$('#filter').onchange=render
 function profileBox(){
  modal('<h2>Akun saya</h2><b>@'+esc(state.user.login)+'</b><p>'+esc(state.user.email)+'</p><div class="stack"><button onclick="historyBox()">Riwayat pesanan</button><button onclick="cartBox()">Keranjang saya</button><button onclick="support()">'+(state.admin?'Chat pelanggan':'Riwayat bantuan')+'</button><button onclick="logout()">Keluar</button></div>')
 }
+function priceList(p){
+ const cfg=p.followers
+ if(!cfg?.prices)return ''
+ return '<div class="priceList">'+cfg.steps.map((n,j)=>'<div><span>'+n.toLocaleString('id-ID')+' '+cfg.unit+'</span><b>'+money(cfg.prices[j])+'</b></div>').join('')+'</div>'
+}
 function details(i){
  const p=state.products[i]
- modal(seller()+'<div class="detailPic">'+icon(p)+'</div><h2>'+esc(p.title)+'</h2><div class="row"><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><em>Stok '+p.available+'</em></div><p>'+esc(p.description?.trim()||('Paket '+p.title+' kategori '+p.category+' untuk '+p.duration+'.'))+'</p>'+warranty(p.warranty)+'<h3>'+(p.normal?'<s>'+money(p.normal)+'</s> ':'')+money(p.price)+'</h3>'+(state.demo?'':'<button class="wide" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>+ Keranjang</button>')+'<button class="primary wide" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>')
+ modal(seller()+'<div class="detailPic">'+icon(p)+'</div><h2>'+esc(p.title)+'</h2><div class="row"><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><em>Stok '+p.available+'</em></div><p>'+esc(p.description?.trim()||('Paket '+p.title+' kategori '+p.category+' untuk '+p.duration+'.'))+'</p>'+priceList(p)+warranty(p.warranty)+'<h3>'+(p.followers?'Mulai ':'')+(p.normal?'<s>'+money(p.normal)+'</s> ':'')+money(p.price)+'</h3>'+(state.demo?'':'<button class="wide" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>+ Keranjang</button>')+'<button class="primary wide" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>')
 }
 function cartCount(){$('#cartBtn').textContent='Keranjang ('+cart.length+')'}
 function basket(){
@@ -395,14 +408,19 @@ function removeLine(i){setCart(basket().filter(x=>x!==state.products[i]).map(x=>
 function quantityBox(p,i){
  const cfg=p.followers
  if(!cfg)return ''
+ if(cfg.prices){
+  const profile=cfg.unit==='Followers',initial=cfg.steps[cfg.prices.indexOf(p.price)]
+  const buttons=cfg.steps.map((n,k)=>'<button type="button" data-qty="'+n+'">'+n.toLocaleString('id-ID')+' '+cfg.unit+'<strong>'+money(cfg.prices[k])+'</strong></button>').join('')
+  return '<fieldset class="socialBox"><legend>'+esc(p.title)+'</legend><b>Pilih paket</b><div class="steps fixed">'+buttons+'</div><input hidden id="qty'+i+'" type="number" value="'+initial+'"><output id="quote'+i+'"></output><label>'+(profile?'Username tujuan':'Tautan postingan atau video')+'<input id="handle'+i+'" required '+(profile?'maxlength="65" placeholder="@username"':'type="url" maxlength="408" placeholder="https://…"')+' autocapitalize="none"></label><small>Pastikan tujuan benar dan bisa diakses publik. Jangan kirim sandi atau OTP.</small></fieldset>'
+ }
  return '<fieldset class="socialBox"><legend>'+esc(p.title)+'</legend><b>Jumlah followers</b><div class="steps">'+cfg.steps.map(n=>'<button type="button" data-qty="'+n+'">'+n.toLocaleString('id-ID')+'</button>').join('')+'</div><label '+(cfg.custom?'':'hidden')+'>Jumlah custom (maks. '+cfg.max+')<input id="qty'+i+'" type="number" step="1" min="'+cfg.steps[0]+'" max="'+cfg.max+'" value="'+cfg.steps[0]+'" required></label><output id="quote'+i+'"></output><label>Username tujuan<input id="handle'+i+'" required maxlength="65" pattern="@?[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,63}" placeholder="@username" autocapitalize="none"></label><small>Periksa nama akun. Jangan kirim sandi atau OTP.</small></fieldset>'
 }
 function buy(i){
  const items=basket(),bulk=i===-1
- const p=bulk?{title:'Keranjang',duration:items.length+' item',price:items.reduce((n,x)=>n+x.price,0),description:items.map(x=>x.title+' · '+x.category+' · '+x.duration+' · '+money(x.price)).join('\n')}:state.products[i]
+ const p=bulk?{title:'Keranjang',duration:items.length+' item',price:items.reduce((n,x)=>n+x.price,0),description:items.map(x=>x.title+' · '+x.category+' · '+x.duration+' · '+(x.followers?'mulai ':'')+money(x.price)).join('\n')}:state.products[i]
  const selected=bulk?items:[p]
  const test=state.demo&&location.hash==='#uji'
- modal(seller()+icon(p)+'<h2>'+esc(p.title)+'</h2>'+(bulk?'':kind(p))+'<p>'+esc(p.duration)+' · '+money(p.price)+'</p><p>'+esc(p.description)+'</p>'+warranty(bulk?[...new Set(items.map(x=>x.title+' · '+x.duration+' — '+(x.warranty||'Belum dicantumkan')))].join('\n'):p.warranty)+
+ modal(seller()+icon(p)+'<h2>'+esc(p.title)+'</h2>'+(bulk?'':kind(p))+'<p>'+esc(p.duration)+' · '+(selected.some(x=>x.followers)?'Mulai ':'')+money(p.price)+'</p><p>'+esc(p.description)+'</p>'+warranty(bulk?[...new Set(items.map(x=>x.title+' · '+x.duration+' — '+(x.warranty||'Belum dicantumkan')))].join('\n'):p.warranty)+
  '<form>'+selected.map(quantityBox).join('')+'<label>Nama pembeli<input name="name" required maxlength="60" autocomplete="name" placeholder="Nama kamu"></label>'+
  '<label>Email atau WhatsApp <b>(wajib)</b><input aria-describedby="contactHelp" name="contact" required maxlength="119" placeholder="nama@email.com atau 08…" autocapitalize="none"></label><small id="contactHelp">Isi salah satu kontak aktif agar kami bisa mengonfirmasi pembayaran dan membantu pengiriman data akun. Pilih email jika ingin menerima salinan melalui email. Periksa kembali sebelum membayar.</small>'+
  '<label>Catatan (opsional)<textarea name="note" rows="2" maxlength="300" placeholder="Pesan untuk admin"></textarea></label>'+
@@ -415,9 +433,9 @@ function buy(i){
   selected.forEach((x,j)=>{
    if(!x.followers){total+=x.price;return}
    const input=$('#qty'+j),qty=Number(input.value)
-   const amount=Math.ceil(x.price*qty/x.followers.steps[0])
+   const amount=x.followers.prices?x.followers.prices[x.followers.steps.indexOf(qty)]:Math.ceil(x.price*qty/x.followers.steps[0])
    total+=amount
-   picks[j]={qty,target:$('#handle'+j).value.trim()}
+   picks[j]={qty,unit:x.followers.unit,target:$('#handle'+j).value.trim()}
    $('#quote'+j).textContent=input.validity.valid?money(amount):'Periksa jumlah'
    input.closest('fieldset').querySelectorAll('[data-qty]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.qty)===qty))
   })
@@ -683,8 +701,8 @@ function edit(i){
  let image=p.image
  const field=(k,label,type='text',required=true,limit=89)=>'<label>'+label+'<input name="'+k+'" type="'+type+'" '+(required?'required ':'')+'min="0" maxlength="'+limit+'" value="'+esc(p[k]||'')+'"></label>'
  modal('<h2>Produk</h2><form><div id="iconPanel"><b>Ikon produk</b><div id="sample" aria-live="polite"></div><input id="iconFile" type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Pilih gambar ikon"><div class="row"><button class="primary" type="button" id="pickIcon">Unggah ikon</button><button type="button" id="resetImage">Ikon otomatis</button></div><small>PNG, JPG, atau WebP hingga 8 MB. Ikon tampil setelah produk disimpan.</small><small id="iconError" role="alert"></small></div>'+field('title','Nama aplikasi')+
- '<label>Kategori layanan<select name="group">'+groupNames().map(n=>'<option '+(n===(p.group||activeGroup)?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label><label><input type="checkbox" name="social" '+(p.followers?'checked':'')+'> Produk followers</label>'+
- '<fieldset id="socialConfig"><legend>Paket followers</legend><label>Tombol jumlah, pisahkan dengan koma<input name="steps" value="'+(p.followers?.steps||[100,250,500,1000]).join(', ')+'"></label><label><input type="checkbox" name="customQty" '+(p.followers?.custom===false?'':'checked')+'> Izinkan jumlah custom</label><label>Maksimal followers<input type="number" name="limitQty" min="1" max="1000000" value="'+(p.followers?.max||10000)+'"></label><small>Harga jual berlaku untuk jumlah terkecil. Harga lain dihitung proporsional dan dibulatkan ke atas. Satu akun tujuan memakai satu stok.</small></fieldset>'+
+ '<label>Kategori layanan<select name="group">'+groupNames().map(n=>'<option '+(n===(p.group||activeGroup)?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label><label><input type="checkbox" name="social" '+(p.followers?'checked':'')+'> Paket sosial media</label>'+
+ '<fieldset id="socialConfig"><legend>Harga per paket</legend><label>Jenis layanan<select name="unit"><option>Followers</option><option>Views</option><option>Likes</option></select></label><small>Setiap baris adalah satu pilihan. Isi harga total paket dalam rupiah. Satu paket memakai satu stok.</small><div id="tierRows"></div><button type="button" id="addTier">+ Tambah paket</button><small>Harga termurah tampil di katalog. Promo harga coret berlaku untuk harga awal tersebut.</small>'+(p.followers&&!p.followers.prices?'<p>Setelah disimpan, pembeli hanya bisa memilih paket di atas. Jumlah bebas akan dinonaktifkan.</p>':'')+'</fieldset>'+
  '<label>Jenis akun / layanan<select required name="category"><option value="">Pilih kategori</option>'+categories().map(c=>'<option '+(c===p.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><button type="button" id="newCategory">+ Kategori baru</button>'+
  field('duration','Durasi paket')+field('warranty','Ketentuan garansi (opsional)','text',false,200)+field('price','Harga jual / bayar (Rp)','number')+
  '<fieldset><legend>Promo dan label</legend>'+field('normal','Harga sebelum diskon (opsional)','number',false)+field('promo','Nama promo (default Promo)','text',false,32)+field('badge','Label tambahan, misalnya Terlaris','text',false,32)+'<small>Isi harga sebelum diskon untuk menampilkan harga coret dan persentase potongan.</small></fieldset>'+
@@ -693,10 +711,29 @@ function edit(i){
  const f=$('form'),title=f.elements.namedItem('title'),file=$('[type=file]')
  const el=f.elements
  el.stock.value=p.stock
+ const tierRows=$('#tierRows'),addTier=$('#addTier')
+ el.unit.value=p.followers?.unit||'Followers'
+ function rowTier(qty='',amount=''){
+  const row=document.createElement('div')
+  row.className='tier'
+  row.innerHTML='<label>Jumlah<input required type="number" min="1" max="1000000" placeholder="100"></label><label>Harga (Rp)<input required type="number" min="1" max="10000000" placeholder="5000"></label><button type="button" aria-label="Hapus paket">×</button>'
+  row.querySelectorAll('input')[0].value=qty
+  row.querySelectorAll('input')[1].value=amount
+  row.querySelector('button').onclick=()=>{
+   if(tierRows.children.length===1)return alert('Sisakan satu paket.')
+   row.remove();addTier.disabled=false
+  }
+  tierRows.append(row)
+  addTier.disabled=tierRows.children.length>=12
+ }
+ addTier.onclick=()=>rowTier()
+ const cfg=p.followers
+ if(cfg)cfg.steps.forEach((qty,i)=>rowTier(qty,cfg.prices?.[i]??Math.ceil(p.price*qty/cfg.steps[0])))
+ else rowTier(100)
  const socialMode=()=>{
   const on=el.social.checked
-  el.steps.closest('fieldset').hidden=el.steps.closest('fieldset').disabled=!on
-  el.limitQty.disabled=!on||!el.customQty.checked
+  $('#socialConfig').hidden=$('#socialConfig').disabled=!on
+  el.price.disabled=el.price.closest('label').hidden=on
   el.duration.required=el.category.required=!on
   el.duration.closest('label').hidden=el.category.closest('label').hidden=$('#newCategory').hidden=on
   if(on){
@@ -707,7 +744,7 @@ function edit(i){
   mode()
  }
  el.social.onchange=socialMode
- el.customQty.onchange=()=>{el.limitQty.disabled=!el.customQty.checked}
+
  $('#newCategory').onclick=()=>{
   const name=prompt('Nama kategori baru')?.trim()
   if(!name||name.length>89)return
@@ -751,11 +788,11 @@ function edit(i){
  if(new Set(links).size!==links.length)return alert('Hapus link duplikat.')
  let followers=null
  if(el.social.checked){
-  const steps=[...new Set(el.steps.value.split(',').map(Number))].sort((a,b)=>a-b)
-  if(steps.length>12||!steps.every(n=>Number.isInteger(n)&&n>0))return alert('Isi 1–12 jumlah bulat positif, pisahkan dengan koma.')
-  followers={steps,custom:el.customQty.checked,max:el.customQty.checked?Number(el.limitQty.value):steps[steps.length-1]}
-  if(followers.max<steps[steps.length-1])return alert('Batas custom kurang dari pilihan terbesar.')
-  d.category='Followers';d.duration='per '+steps[0]+' followers'
+  const pairs=Array.from(tierRows.children,row=>Array.from(row.querySelectorAll('input'),x=>Number(x.value))).sort((a,b)=>a[0]-b[0])
+  const steps=pairs.map(x=>x[0]),prices=pairs.map(x=>x[1])
+  if(new Set(steps).size!==steps.length)return alert('Jumlah paket tidak boleh sama.')
+  followers={steps,prices,unit:el.unit.value,custom:false,max:steps[steps.length-1]}
+  d.category=el.unit.value;d.duration=steps.length+' pilihan paket';d.price=Math.min(...prices)
  }
  activeGroup=''
  change('edit',{...d,followers,pid:p.id,image,price:+d.price,normal:+d.normal,stock:+d.stock,auto,links})}

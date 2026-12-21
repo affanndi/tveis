@@ -174,12 +174,14 @@ function route(b){
   db.visits++
   file.setContent(JSON.stringify(db))
  }
+ db.groups=db.groups||['Aplikasi Premium','Sosial Media','Layanan Lainnya']
+ for(const item of db.products)if(!item.group)item.group=db.groups[0]
  const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
  const ratings=()=>{
   const votes=db.orders.filter(x=>x.status==='Disetujui'&&x.rating)
   return {count:votes.length,average:votes.length?votes.reduce((sum,x)=>sum+x.rating,0)/votes.length:0}
  }
- if(a==='list')return {ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
+ if(a==='list')return {groups:db.groups,ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')
@@ -191,9 +193,17 @@ function route(b){
   const ids=b.ids||[b.pid]
   check(db.open&&Array.isArray(ids)&&ids.length&&ids.length<=30,'Keranjang kosong atau toko tutup.')
   if(b.ids&&user)check(JSON.stringify(ids)===JSON.stringify(cart),'Keranjang berubah. Segarkan halaman.')
-  const lines=ids.map(pid=>{
+  const lines=ids.map((pid,index)=>{
    const product=db.products.find(x=>x.id===pid)
    check(product&&product.stock-held(product)>=ids.filter(x=>x===pid).length,'Stok berubah. Muat ulang toko.')
+   if(product.followers){
+    const pick=(b.picks||[])[index],cfg=product.followers
+    check(pick&&Number.isInteger(pick.qty)&&pick.qty>=cfg.steps[0]&&pick.qty<=cfg.max&&(cfg.custom||cfg.steps.includes(pick.qty)),'Periksa jumlah followers.')
+    check(typeof pick.target==='string'&&/^@?[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(pick.target),'Masukkan username tujuan tanpa tautan.')
+    const handle='@'+pick.target.replace(/^@/,'')
+    return {pid,category:product.category,warranty:product.warranty||'',title:product.title+' · '+pick.qty+' followers · '+handle,price:Math.ceil(product.price*pick.qty/cfg.steps[0])}
+   }
+   check(!b.picks?.[index],'Produk berubah. Segarkan halaman.')
    return {pid,category:product.category,warranty:product.warranty||"",title:product.title+' · '+product.duration,price:product.price}
   })
   const total=lines.reduce((sum,x)=>sum+x.price,0)
@@ -263,7 +273,22 @@ function route(b){
   }else o.status='Ditolak'
  }else{
   check(db.rev===b.rev,'Data berubah. Muat ulang dashboard.')
-  if(a==='category'){
+  if(a==='serviceGroup'){
+   const name=typeof b.name==='string'?b.name.trim():''
+   const index=db.groups.indexOf(b.original)
+   if(b.original)check(index>=0,'Kategori tidak ditemukan.')
+   if(b.remove){
+    check(index>=0&&db.groups.length>1&&!db.products.some(x=>x.group===b.original),'Pindahkan produk dahulu dan sisakan minimal satu kategori.')
+    db.groups.splice(index,1)
+   }else{
+    check(name&&name.length<=40&&name.toLowerCase()!=='semua'&&!db.groups.some((x,i)=>i!==index&&x.toLowerCase()===name.toLowerCase()),'Nama kategori kosong, terlalu panjang, atau sudah digunakan.')
+    if(index<0)db.groups.push(name)
+    else{
+     db.groups[index]=name
+     for(const product of db.products)if(product.group===b.original)product.group=name
+    }
+   }
+  }else if(a==='category'){
    check(typeof b.category==='string'&&b.category.trim()&&b.category.length<90,'Nama kategori tidak valid.')
    if(!db.categories.some(c=>c.toLowerCase()===b.category.trim().toLowerCase()))db.categories.push(b.category.trim())
   }else if(a==='counter'){
@@ -296,7 +321,16 @@ function route(b){
    check(image===''||(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image)&&image.length<80000))
    const warranty=b.warranty===undefined?(p&&p.warranty||''):b.warranty
    check(typeof warranty==='string'&&warranty.length<=200,'Garansi maksimal 200 karakter.')
-   const item={id:p?p.id:uid(),warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
+   const group=b.group||p?.group||db.groups[0]
+   check(db.groups.includes(group),'Kategori layanan tidak tersedia.')
+   let followers=null
+   if(b.followers){
+    const {steps,custom,max}=b.followers
+    check(!auto&&Array.isArray(steps)&&steps.length&&steps.length<=12&&steps.every((v,i)=>Number.isInteger(v)&&v>0&&(!i||v>steps[i-1]))&&typeof custom==='boolean'&&Number.isInteger(max)&&max>=steps[steps.length-1]&&max<=1000000&&Math.ceil(price*max/steps[0])<=10000000,'Periksa paket followers, batas jumlah dan harga maksimal Rp10 juta.')
+    followers={steps,custom,max}
+   }
+   if(p&&held(p))check(!!p.followers===!!followers,'Selesaikan pesanan aktif sebelum berganti jenis produk.')
+   const item={id:p?p.id:uid(),group,followers,warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
    if(auto)db.pools[item.id]=links
    else delete db.pools[item.id]
    if(p)Object.assign(p,item);else db.products.push(item)

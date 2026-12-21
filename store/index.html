@@ -1,0 +1,884 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Affan Store</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:0 5%;font:15px/1.5 system-ui;color:#171a20;background:#fafaf9}
+nav,section,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{padding:22px 0;border-bottom:1px solid #ddd}strong{margin-right:auto;font-size:21px;letter-spacing:-1px}
+h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.055em;margin:42px 0 12px}p,small{color:#60656c;white-space:pre-line}section{margin:26px 0}section input{flex:1;min-width:140px}button,a,input,select,textarea{font:inherit;border-radius:12px;border:1px solid #ddd;background:white;color:inherit;padding:11px 15px;text-decoration:none;cursor:pointer}button:hover,a:hover{border-color:#797979}button:disabled{opacity:.55;cursor:default}.primary{background:#16191d;color:white;border-color:transparent}.green{background:#ccfa76;border:0;color:#152308}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:16px}article,dialog{border:1px solid #e4e4e2;border-radius:22px;padding:22px;background:white;overflow-wrap:anywhere}article{display:flex;flex-direction:column}article p{flex:1;margin-top:0}article h3{margin-bottom:5px}article b{font-size:22px;letter-spacing:-.8px;margin:8px 0 16px}em{margin-left:auto;font:600 12px system-ui;background:#eef8df;color:#395c16;padding:6px 10px;border-radius:30px}
+.icon{width:54px;height:54px;object-fit:cover;border-radius:15px;background:#efeff2;display:grid;place-content:center;font:bold 24px system-ui}footer{margin:40px 0}dialog{width:min(94%,490px);max-height:90dvh;color:inherit}dialog::backdrop{background:#15172166;backdrop-filter:blur(4px)}dialog h2{margin-top:4px}dialog input,textarea,form button{font-size:16px;width:100%;margin:8px 0 12px}label{font-size:14px}#qr img,#qr canvas{max-width:100%;height:auto!important}#qr{padding:22px;width:min(100%,320px);margin:auto}hr{border:0;border-top:1px solid #ddd;margin:20px 0}#note{font-size:14px;color:#765110}#admin{margin-bottom:20px}body.busy{cursor:progress}body.busy button{pointer-events:none}@media(max-width:530px){nav strong{width:100%}nav button,nav a{font-size:14px;padding:9px}section select{max-width:45%}}
+#thread{max-height:39vh;overflow:auto;padding:5px}#thread p{background:#f1f2ef;border-radius:15px;padding:12px;margin:8px 15% 8px 0;color:#17191b}#thread p.mine{margin:8px 0 8px 15%;background:#e4fac0}dialog button{max-width:100%;overflow-wrap:anywhere}dialog a{display:inline-block}.stack button{width:100%;text-align:left;margin:4px 0}code{user-select:all}
+.delivery{display:block;padding:16px;background:#f3f7ed;border-radius:14px}.delivery p{color:#222;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.delivery .invite{display:inline;padding:0;border:0;background:none;color:#1358a8;text-decoration:underline}
+
+nav{position:sticky;top:0;background:#fafaf9f5;backdrop-filter:blur(16px);z-index:5;padding:14px 0}
+main{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{min-width:0;padding:18px;border-radius:18px}article .icon{width:44px;height:44px}article h3{margin:10px 0 0}article p{margin:5px 0;font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+article b{margin:3px 0 10px;font-size:20px}article s{font-size:13px;color:#757575}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.tags:empty{display:none}.tags span{background:#fff0db;color:#89420b;font-size:12px;font-weight:650;padding:3px 8px;border-radius:7px}.tags .special{background:#e9e7ff;color:#483aa2}
+dialog select{width:100%;margin:6px 0 12px}input[type=checkbox]{width:auto;accent-color:#171a20}fieldset{border:1px solid #ddd;border-radius:14px;margin:10px 0;min-width:0}legend{font-weight:650}#visits{display:block;margin:10px 0}#help{position:fixed;bottom:18px;right:16px;z-index:4;box-shadow:0 4px 20px #0002;border-radius:28px}footer{padding-bottom:56px}dialog textarea{resize:vertical}dialog .row{margin:10px 0}
+@media(max-width:560px){body{padding:0 12px}nav{gap:6px;padding:10px 0}nav strong{width:auto;font-size:16px}nav button{padding:9px 7px;font-size:12px}main{gap:9px}article{padding:11px;font-size:13px}article b{font-size:17px}article p{font-size:12px}article button{padding:11px 3px;font-size:12px}article .icon{width:34px;height:34px;border-radius:10px}article em{font-size:10px;padding:4px 6px}article .row{gap:3px}.tags span{font-size:10px}h1{font-size:30px;margin-top:23px}section{margin:16px 0}#admin button{font-size:13px;padding:9px}}
+
+nav{gap:7px}nav button{padding:9px 12px;font-size:14px}.storeName{font-weight:650;font-size:13px;color:#51575d}.detailPic{padding:20px;border-radius:18px;background:#f5f6f2;display:grid;place-items:center;margin:18px 0}.detailPic .icon{width:100px;height:100px;object-fit:contain;border-radius:22px}.actions{display:flex;gap:6px;margin-top:8px}.actions button{flex:1;min-width:0;font-size:13px;padding:10px 2px}.actions button:last-child{flex:0 0 42px}.cartItem{border-bottom:1px solid #ddd;padding:14px 0}.cartItem .row{margin:6px 0}.cartItem button{padding:7px 14px}.cartItem b{flex:1}.cartItem small{display:block}#cartBtn{background:#e7fac7;border:0}.wide{width:100%;margin:6px 0}.brand{font-size:12px;font-weight:700;letter-spacing:1px}article h3,article .icon{cursor:pointer}
+@media(max-width:620px){nav strong{width:100%;font-size:18px;margin-bottom:4px}nav{padding:10px 0;gap:5px}nav button{padding:8px;font-size:12px}nav #account{margin-left:auto}.actions button{font-size:12px}.actions button:last-child{flex-basis:34px}}
+/* Storefront */
+:root{--blue:#2845dc;--ink:#151934;--line:#e0e3ef}
+body{max-width:1140px;padding:0 clamp(12px,4vw,50px);background:#f6f7fc;color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif}
+nav{background:#f6f7fcf5;border:0;padding:18px 0;gap:6px}
+nav strong{font-weight:800;letter-spacing:-1px;font-size:23px}nav strong span{color:var(--blue)}
+button,a,input,select,textarea{border-color:var(--line);border-radius:12px;transition:background .16s,border-color .16s}
+input,textarea{cursor:text}button{font-weight:600}button:hover:not(:disabled),a:hover{border-color:var(--blue)}
+:focus-visible{outline:3px solid #879dff;outline-offset:2px}
+nav button,#cartBtn{background:transparent;border:1px solid transparent;padding:10px 13px}
+nav button:hover:not(:disabled),#cartBtn:hover{background:white;border-color:var(--line)}
+nav #account,.primary,#help,.green{background:var(--blue);color:white;border-color:transparent}
+nav #account:hover,.primary:hover:not(:disabled),#help:hover,.green:hover{background:#192fa8;color:white}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:#253ed0;color:white;border-radius:26px;padding:34px 4%}
+.hero h1{margin:0;font-size:clamp(36px,4.6vw,54px);font-weight:750;line-height:1.02}
+.hero h1 span{display:block;color:#cafa80}
+.hero p{color:#edf0ff;margin:16px 0 0;max-width:55%;font-size:15px}
+.hero>svg{position:absolute;width:46%;height:100%;right:0;top:0;z-index:-1}
+.catalog{display:flex;justify-content:space-between;align-items:center;margin:30px 0 14px;gap:8px}
+.catalog h2,#admin h2,dialog h2{font-size:24px;letter-spacing:-1px;margin:0}
+#visits{margin:0;text-align:right;color:#59627d}
+section{margin:0 0 18px;gap:10px}section input,section select{min-width:0;padding:13px 15px}
+section select{max-width:42%}
+#query{padding-left:43px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' fill='none' stroke='%23667391' stroke-width='1.8'%3E%3Ccircle cx='9' cy='9' r='6.5'/%3E%3Cpath d='M14 14l5 5'/%3E%3C/svg%3E") no-repeat 14px center}
+#admin:empty{display:none}#admin:not(:empty){padding:20px;border-radius:18px;background:#e8edff}
+body.managing .hero{display:none}
+main{gap:18px}
+article,dialog{border-color:var(--line);box-shadow:0 4px 12px #24246e06}
+article{position:relative;padding:21px;border-radius:20px}
+article:hover{border-color:#bcc6f7}
+article .icon{border-radius:13px;background:#edf0ff;color:var(--blue)}
+article h3{font-size:21px;letter-spacing:-.65px;margin-top:12px;line-height:1.25}
+article small{margin:4px 0;color:#555f7a;font-size:14px}
+article p{color:#646b80;line-height:1.45;margin:3px 0 10px}
+article b{font-size:23px;margin:5px 0;color:var(--blue)}
+article>button{position:absolute;right:20px;bottom:73px;background:none;border:none;color:#475580;font-size:13px;padding:8px 0}
+article>button:hover{text-decoration:underline}
+em{color:#08724e;background:#e4f8ee;font-style:normal}
+em.sold{background:#f2f2f6;color:#636578}
+.actions button{font-size:14px;min-height:43px}.actions button[aria-label]{font-size:20px;color:var(--blue);background:#edf0ff;border-color:transparent;padding:0}
+.actions button:disabled{background:#eceef5;color:#737990;opacity:1}
+dialog{border:0;border-radius:22px;padding:25px;box-shadow:0 20px 80px #11184033}
+dialog::backdrop{background:#10183870}dialog h2{margin:8px 0 16px}
+dialog>button{padding:4px 11px;border-radius:50%;font-size:20px}
+.brand,.storeName{color:var(--blue)}.detailPic,#thread p.mine{background:#eef1ff}
+#authForm button{text-align:center;margin:12px 0}#authForm small{display:block}
+#help{box-shadow:0 5px 18px #1c2c762e;bottom:calc(16px + env(safe-area-inset-bottom));padding:11px 18px}
+footer{border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:760px){
+ nav strong{width:100%;font-size:21px}nav{padding:11px 0;gap:4px}nav button,#cartBtn{padding:9px 7px;font-size:12px}nav #account{margin-left:auto}
+ .hero{border-radius:19px;padding:24px 18px}.hero h1{font-size:clamp(20px,5.95vw,36px)}.hero>svg{width:40%;top:-14%;right:-1%}
+ .hero p{max-width:100%;font-size:13px;margin-top:16px}
+ .catalog{margin:21px 0 10px}.catalog h2{font-size:20px}#visits{font-size:11px}
+ section{gap:7px;margin-bottom:13px}section input,section select{padding:11px 8px;font-size:13px}#query{padding-left:33px;background-position:8px center;background-size:18px}
+ main{gap:10px}article{padding:12px;border-radius:16px}article h3{font-size:17px}article small{font-size:12px}article b{font-size:18px;margin:0}
+ article>button{position:static;text-align:left;padding:5px 0;color:#4255b0;font-size:12px;min-height:32px}
+ .actions{gap:4px;margin-top:2px;flex-wrap:wrap}.actions button{font-size:12px;min-height:40px;flex:1 1 86px}.actions button:last-child{flex-basis:33px}.actions button:only-child{flex:1}
+ article em{font-size:10px}dialog{padding:18px}
+}
+@media(max-width:360px){article{padding:9px}main{gap:7px}nav button,#cartBtn{padding:9px 4px;font-size:11px}.actions button{flex-basis:75px;font-size:11px}.actions button:last-child{flex-basis:28px}}
+.actions button:only-child{flex:1}article b{overflow-wrap:anywhere}nav strong:before{content:none} #help{bottom:12px}main{padding-bottom:38px}.icon{position:relative;overflow:hidden;flex:none;isolation:isolate;container-type:inline-size}
+.icon>*{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;background:white}
+.icon .initial{display:grid;place-items:center;font-size:39cqw;font-weight:750;color:white}
+.hero h1{font-size:clamp(32px,4vw,49px)}
+@media(max-width:760px){.hero h1{font-size:clamp(18px,5.2vw,36px)}.hero>svg{width:43%;top:-17%}}
+nav strong{line-height:1.15;letter-spacing:-.9px;font-size:25px}nav strong small{display:block;font:500 12px/1.4 system-ui;letter-spacing:0;margin-top:4px;color:#55617a}
+.trust,.merchant,.warranty,.score,.trust button{display:flex;align-items:center;gap:7px}
+.trust{justify-content:space-between;flex-wrap:wrap;background:white;border-radius:15px;border:1px solid var(--line);margin:12px 0;padding:9px 16px;font-size:14px}
+.trust button{padding:5px;color:var(--blue);border:0}
+.merchant{margin:7px 0 16px;font-size:18px;font-weight:750;letter-spacing:-.5px}
+.merchant .score{font-size:12px;letter-spacing:0;font-weight:500;color:#535d77}
+.score:before{content:'★';font-size:19px;color:#dc8700}
+.warranty{background:#eef4ff;border-radius:12px;padding:12px;color:#244184;white-space:pre-line;font-size:14px;margin:12px 0}
+.warranty svg,.trust svg{flex:none}
+.voting{padding:14px;background:#f5f6ff;border-radius:14px;margin:12px 0}
+.voting button{font-size:25px;color:#cb7200;padding:4px;width:18%;margin-right:1%}
+.voting button[aria-pressed=true]{background:#ffe5aa}
+.voting button.primary{width:100%;font-size:15px;padding:11px;margin-top:9px;color:white}
+dialog:has(#thread),dialog:has(.rooms){width:min(100%,720px);height:100dvh;max-height:100dvh;margin:0 0 0 auto;border-radius:22px 0 0 22px;padding:24px}
+dialog:has(#thread) #body{display:flex;flex-direction:column;height:100%;clear:both;padding-bottom:44px}
+#thread{flex:1;max-height:none;background:#f6f8ff;margin:16px 0;border-radius:18px;overflow:auto;min-height:125px}
+#thread:empty:before{content:'Ada yang bisa kami bantu? Tulis pertanyaanmu di bawah.';display:block;padding:20px;color:#5a657f}
+#thread p{background:white}#thread p.mine{background:#dfe8ff}
+#thread+form{display:flex;gap:8px;align-items:center}#thread+form button{width:auto}
+@media(max-width:850px){nav strong{width:100%;font-size:22px}nav{padding:10px 0}nav #account{margin-left:auto}}
+@media(max-width:600px){.trust{font-size:12px;padding:6px 9px;gap:3px}.trust button{padding:4px 0}.trust+.catalog{margin-top:16px}.merchant{flex-wrap:wrap}.merchant .score{width:100%}dialog:has(#thread),dialog:has(.rooms){border-radius:0;padding:16px;max-width:100%}}
+dialog:has(#orderList){width:min(96%,590px)}
+.orderCard{display:block;width:100%;text-align:left;padding:15px;margin:12px 0;box-shadow:0 3px 9px #111b5608}
+.orderCard.current{border-color:var(--blue)}
+.orderCard small,.orderLine small{display:block;font-weight:450;letter-spacing:0}
+.orderLine{display:flex;gap:11px;align-items:center;margin:13px 0;font-size:15px}
+.orderLine .icon{width:38px;height:38px;border-radius:11px}
+.orderLine>span:nth-child(2){flex:1;min-width:0}
+.orderCard .row{justify-content:space-between;gap:4px}
+.orderCard em{margin:0;font-size:11px}.orderCard .waiting{color:#875209;background:#fff1d7}.orderCard .inactive{background:#eff0f6;color:#626579}
+.orderCard .cta{color:var(--blue);font-size:13px}
+.orderCard .row:last-child{border-top:1px solid var(--line);padding-top:10px}
+#orderTools{display:flex;gap:6px;margin:14px 0}#orderTools>*{min-width:0;margin:0;padding:10px;font-size:14px}#orderTools select{width:40%}
+#orderLookup{padding:12px;background:#f6f7fc;border-radius:12px;margin-top:14px}summary{cursor:pointer;font-weight:600}
+#orderNews{color:#116346;background:#ecf9ef;padding:12px;border-radius:12px;font-size:14px}
+#orderNews:empty{display:none}
+.kind{display:table;max-width:100%;color:#20379c;background:#e9eeff;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:650;margin:6px 0;white-space:normal;overflow-wrap:anywhere}
+.kind.old{color:#7b4a16;background:#fff2da}
+#sample{display:flex;align-items:center;gap:12px;margin:12px 0}#sample small{flex:1}
+#contactHelp{display:block;margin:-4px 0 14px;line-height:1.45}
+.fulfilled{background:#e9f9ef;color:#135639;border-radius:16px;padding:16px;margin:10px 0}
+.fulfilled p{margin:4px 0;color:inherit}.fulfilled.pending{background:#fff5de;color:#774d12}
+.emailState{font-size:13px;display:block;margin:8px 0}
+#privateNotes h2{margin:8px 0 12px}
+#privateNotes .sourceCard{border:1px solid var(--line);border-radius:15px;padding:15px;margin-top:12px}
+#privateNotes .sourceCard h3{margin:3px 0 6px;line-height:1.25}
+#privateNotes .sourceCard p{white-space:pre-wrap;margin:10px 0}
+#privateNotes .row{gap:6px}
+#privateNotes .row>*{font-size:14px;padding:9px 12px}
+#privateNotes .sourcePrice{color:#175e44;font-weight:650}
+#privateNotes .danger{color:#ac233a}
+#privateNotes .brand{letter-spacing:.4px}
+#iconPanel{background:#f4f6ff;padding:14px;border:1px solid #dfe5ff;border-radius:16px;margin:0 0 16px}
+#iconPanel #sample .icon{width:72px;height:72px;border-radius:17px}
+#iconPanel .row{margin:8px 0;gap:7px}
+#iconPanel button{font-size:13px;padding:11px 7px;margin:0;width:auto;flex:1 1 122px}
+#iconPanel small{display:block;line-height:1.45}
+#iconPanel #iconError{color:#b3212b}
+#groups{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#cbd2f6 transparent;padding:4px 0 12px;scroll-snap-type:x proximity}
+#groups button,.steps button{flex:none;scroll-snap-align:start;border-radius:99px;padding:9px 16px;font-size:14px;font-weight:600}
+#groups button[aria-pressed=true],.steps button[aria-pressed=true]{background:#233bc5;border-color:#233bc5;color:white}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.steps button{width:auto;margin:0;padding:8px 12px}
+.socialBox{padding:13px;background:#f5f7ff;border:0;margin:14px 0}.socialBox output{display:block;color:#233bc5;font-weight:bold}
+#groupRows>div{padding:10px 0;border-bottom:1px solid var(--line)}#groupRows b{flex:1}
+#groupRows button{font-size:12px;padding:7px}
+@media(max-width:600px){#groups button{font-size:13px;padding:9px 14px}}
+#tierRows .tier{display:grid;grid-template-columns:1fr 1.35fr 38px;align-items:center;gap:6px}
+.tier input,.tier button{padding:10px 6px;min-width:0}
+.tier button{color:#ae2036}
+.steps.fixed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.steps.fixed button{border-radius:14px;padding:11px 4px;white-space:normal;overflow-wrap:anywhere}
+.steps.fixed strong{display:block;font-size:16px;letter-spacing:0;margin:0}
+.priceList{border-radius:14px;background:#f5f7ff;padding:8px 14px}
+.priceList div{display:flex;justify-content:space-between;padding:6px 0;gap:8px}
+</style>
+<nav><strong>Affan <span>Store</span><small>Tempatnya langganan aplikasi murah di sini.</small></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
+<header class="hero">
+<h1>Temukan aplikasi<span>favoritmu.</span></h1>
+<p>Pilih paket, bayar via QRIS, lalu kirim bukti pembayaran. Proses cepat dan aman.</p>
+<svg aria-hidden="true" viewBox="0 0 420 240" fill="none">
+<g stroke="#ffffff" opacity=".18" transform="rotate(-24 220 120)"><ellipse cx="220" cy="120" rx="257" ry="92"/><ellipse cx="220" cy="120" rx="280" ry="109"/><ellipse cx="220" cy="120" rx="303" ry="126"/></g>
+<defs><linearGradient id="ocean" x2="1" y2="1"><stop stop-color="#00dace"/><stop offset="1" stop-color="#8846ff"/></linearGradient></defs><g transform="translate(88 62) rotate(-12) scale(0.59)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#090909"/><g fill="#e50914" transform="scale(3.25) translate(-12 -12)"><path d="M5.398 0v.006c3.028 8.556 5.37 15.175 8.348 23.596 2.344.058 4.85.398 4.854.398-2.8-7.924-5.923-16.747-8.487-24zm8.489 0v9.63L18.6 22.951c-.043-7.86-.004-15.913.002-22.95zM5.398 1.05V24c1.873-.225 2.81-.312 4.715-.398v-9.22z"/></g></g><g transform="translate(289 54) rotate(14) scale(0.7)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#121212"/><g fill="#1ed760" transform="scale(3.25) translate(-12 -12)"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></g></g><g transform="translate(127 184) rotate(10) scale(0.74)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="#ff0033" transform="scale(3.25) translate(-12 -12)"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></g></g><g transform="translate(348 148) rotate(15) scale(0.62)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#111"/><g fill="#fff" transform="scale(3.25) translate(-12 -12)"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></g></g><g transform="translate(177 93) rotate(-10) scale(1.05)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="url(#ocean)" transform="scale(3.25) translate(-12 -12)"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zM6.962 7.68c.754 0 1.337.549 1.405 1.2.069.583-.171 1.097-.822 1.406-.343.171-.48.172-.549.069-.034-.069 0-.137.069-.206.617-.514.617-.926.548-1.508-.034-.378-.308-.618-.583-.618-1.2 0-2.914 2.674-2.674 4.629.103.754.549 1.646 1.509 1.646.308 0 .65-.103.96-.24.5-.264.799-.47 1.097-.8-.073-.885.704-2.046 1.851-2.046.515 0 .926.205.96.583.068.514-.377.582-.514.582s-.378-.034-.378-.17c-.034-.138.309-.07.275-.378-.035-.206-.24-.274-.446-.274-.72 0-1.131.994-1.029 1.611.035.275.172.549.447.549.205 0 .514-.31.617-.755.068-.308.343-.514.583-.514.102 0 .17.034.205.171v.138c-.034.137-.137.548-.102.651 0 .069.034.171.17.171.092 0 .436-.18.777-.459.117-.59.253-1.298.253-1.357.034-.24.137-.48.617-.48.103 0 .171.034.205.171v.138l-.136.617c.445-.583 1.097-.994 1.508-.994.172 0 .309.102.309.274 0 .103 0 .274-.069.446-.137.377-.309.96-.412 1.474 0 .137.035.274.207.274.171 0 .685-.206 1.096-.754l.007-.004c-.002-.068-.007-.134-.007-.202 0-.411.035-.754.104-.994.068-.274.411-.514.617-.514.103 0 .205.069.205.171 0 .035 0 .103-.034.137-.137.446-.24.857-.24 1.269 0 .24.034.582.102.788 0 .034.035.069.07.069.068 0 .548-.445.89-1.028-.308-.206-.48-.549-.48-.96 0-.72.446-1.097.858-1.097.343 0 .617.24.617.72 0 .308-.103.65-.274.96h.102a.77.77 0 0 0 .584-.24.293.293 0 0 1 .134-.117c.335-.425.83-.74 1.41-.74.48 0 .924.205.959.582.068.515-.378.618-.515.618l-.002-.002c-.138 0-.377-.035-.377-.172 0-.137.309-.068.274-.376-.034-.206-.24-.275-.446-.275-.686 0-1.13.891-1.028 1.611.034.275.171.583.445.583.206 0 .515-.308.652-.754.068-.274.343-.514.583-.514.103 0 .17.034.205.171 0 .069 0 .206-.137.652-.17.308-.171.48-.137.617.034.274.171.48.309.583.034.034.068.102.068.102 0 .069-.034.138-.137.138-.034 0-.068 0-.103-.035-.514-.205-.72-.548-.789-.891-.205.24-.445.377-.72.377-.445 0-.89-.411-.96-.926a1.609 1.609 0 0 1 .075-.649c-.203.13-.422.203-.623.203h-.17c-.447.652-.927 1.098-1.27 1.303a.896.896 0 0 1-.377.104c-.068 0-.171-.035-.205-.104-.095-.152-.156-.392-.193-.667-.481.527-1.145.805-1.453.805-.343 0-.548-.206-.582-.55v-.376c.102-.754.377-1.2.377-1.337a.074.074 0 0 0-.069-.07c-.24 0-1.028.824-1.166 1.373l-.103.445c-.068.309-.377.515-.582.515-.103 0-.172-.035-.206-.172v-.137l.046-.233c-.435.31-.87.508-1.075.508-.308 0-.48-.172-.514-.412-.206.274-.445.412-.754.412-.352 0-.696-.24-.862-.593-.244.275-.523.553-.852.764-.48.309-1.028.549-1.68.549-.582 0-1.097-.309-1.371-.583-.412-.377-.651-.96-.686-1.509-.205-1.68.823-3.84 2.4-4.8.378-.205.755-.343 1.132-.343zm9.77 3.291c-.104 0-.172.172-.172.343 0 .274.137.583.309.755a1.74 1.74 0 0 0 .102-.583c0-.343-.137-.515-.24-.515z"/></g></g><g transform="translate(254 157) rotate(10) scale(0.93)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="#111" transform="scale(3.25) translate(-12 -12)"><path d="M24.189 6.442V2.671l-4.535 2.383V4.91c.002-1.505-1.078-2.411-2.638-2.411H2.64C.993 2.5 0 3.407 0 4.91V8.72L6.354 12 0 15.316v3.8C0 20.595 1 21.5 2.64 21.5h14.373c1.56 0 2.639-.907 2.639-2.382v-.197l4.536 2.409v-3.828L13.64 12 24.19 6.443zM9.982 13.873l7.797 4.083H2.157l7.825-4.083zm7.741-7.828l-7.742 4.057-7.825-4.057h15.567z"></path></g></g></svg></header>
+<div class="trust"><span class="score"></span><button id="terms" onclick="terms()">Info garansi</button></div><div class="catalog"><h2>Katalog produk</h2><small id="visits"></small></div><div id="note" role="status"></div><div id="groups" role="group" aria-label="Kategori layanan"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Jenis akun"></select></section>
+<div id="admin"></div><main></main><button id="help" class="primary" onclick="support()">Ruang bantuan</button><footer><small>Affan Store · Cilacap</small></footer>
+<dialog><button style="float:right" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
+<script src="../vendor/qrcode.min.js"></script>
+<script>
+const apiURL='https://script.google.com/macros/s/AKfycbyKr7WApUiZLbggNER-5yj-kTbGYBsO7sYg1xqdw8QL_jGKzFH4XMgNURzkLMjko3lf/exec', $=s=>document.querySelector(s), box=$('dialog'),wa='https://wa.me/6285875080781?text=',merchant='00020101021126610016ID.CO.SHOPEE.WWW01189360091800227233600208227233600303UMI51440014ID.CO.QRIS.WWW0215ID10264826637170303UMI5204565153033605802ID5910affanstore6007CILACAP61055325362070703A016304F3D6'
+const money=n=>'Rp'+n.toLocaleString('id-ID'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+let cart=[],state={products:[]},manage=false,timer,token=sessionStorage.affan||''
+const examples=[['Canva Pro','Desain',15000,20,'Template dan alat desain untuk konten kreatif.'],['CapCut Pro','Video',25000,12,'Edit video dengan efek dan fitur premium.'],['Spotify Premium','Musik',20000,8,'Dengarkan musik tanpa jeda iklan.']].map(([title,category,price,stock,description])=>({title,category,price,available:stock,description,duration:'1 bulan'}))
+/* Adapted brand paths from Simple Icons and LobeHub lobe-icons.
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+const marks={"canva":["fff","00bcbf","<path d=\"M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zM6.962 7.68c.754 0 1.337.549 1.405 1.2.069.583-.171 1.097-.822 1.406-.343.171-.48.172-.549.069-.034-.069 0-.137.069-.206.617-.514.617-.926.548-1.508-.034-.378-.308-.618-.583-.618-1.2 0-2.914 2.674-2.674 4.629.103.754.549 1.646 1.509 1.646.308 0 .65-.103.96-.24.5-.264.799-.47 1.097-.8-.073-.885.704-2.046 1.851-2.046.515 0 .926.205.96.583.068.514-.377.582-.514.582s-.378-.034-.378-.17c-.034-.138.309-.07.275-.378-.035-.206-.24-.274-.446-.274-.72 0-1.131.994-1.029 1.611.035.275.172.549.447.549.205 0 .514-.31.617-.755.068-.308.343-.514.583-.514.102 0 .17.034.205.171v.138c-.034.137-.137.548-.102.651 0 .069.034.171.17.171.092 0 .436-.18.777-.459.117-.59.253-1.298.253-1.357.034-.24.137-.48.617-.48.103 0 .171.034.205.171v.138l-.136.617c.445-.583 1.097-.994 1.508-.994.172 0 .309.102.309.274 0 .103 0 .274-.069.446-.137.377-.309.96-.412 1.474 0 .137.035.274.207.274.171 0 .685-.206 1.096-.754l.007-.004c-.002-.068-.007-.134-.007-.202 0-.411.035-.754.104-.994.068-.274.411-.514.617-.514.103 0 .205.069.205.171 0 .035 0 .103-.034.137-.137.446-.24.857-.24 1.269 0 .24.034.582.102.788 0 .034.035.069.07.069.068 0 .548-.445.89-1.028-.308-.206-.48-.549-.48-.96 0-.72.446-1.097.858-1.097.343 0 .617.24.617.72 0 .308-.103.65-.274.96h.102a.77.77 0 0 0 .584-.24.293.293 0 0 1 .134-.117c.335-.425.83-.74 1.41-.74.48 0 .924.205.959.582.068.515-.378.618-.515.618l-.002-.002c-.138 0-.377-.035-.377-.172 0-.137.309-.068.274-.376-.034-.206-.24-.275-.446-.275-.686 0-1.13.891-1.028 1.611.034.275.171.583.445.583.206 0 .515-.308.652-.754.068-.274.343-.514.583-.514.103 0 .17.034.205.171 0 .069 0 .206-.137.652-.17.308-.171.48-.137.617.034.274.171.48.309.583.034.034.068.102.068.102 0 .069-.034.138-.137.138-.034 0-.068 0-.103-.035-.514-.205-.72-.548-.789-.891-.205.24-.445.377-.72.377-.445 0-.89-.411-.96-.926a1.609 1.609 0 0 1 .075-.649c-.203.13-.422.203-.623.203h-.17c-.447.652-.927 1.098-1.27 1.303a.896.896 0 0 1-.377.104c-.068 0-.171-.035-.205-.104-.095-.152-.156-.392-.193-.667-.481.527-1.145.805-1.453.805-.343 0-.548-.206-.582-.55v-.376c.102-.754.377-1.2.377-1.337a.074.074 0 0 0-.069-.07c-.24 0-1.028.824-1.166 1.373l-.103.445c-.068.309-.377.515-.582.515-.103 0-.172-.035-.206-.172v-.137l.046-.233c-.435.31-.87.508-1.075.508-.308 0-.48-.172-.514-.412-.206.274-.445.412-.754.412-.352 0-.696-.24-.862-.593-.244.275-.523.553-.852.764-.48.309-1.028.549-1.68.549-.582 0-1.097-.309-1.371-.583-.412-.377-.651-.96-.686-1.509-.205-1.68.823-3.84 2.4-4.8.378-.205.755-.343 1.132-.343zm9.77 3.291c-.104 0-.172.172-.172.343 0 .274.137.583.309.755a1.74 1.74 0 0 0 .102-.583c0-.343-.137-.515-.24-.515z\"/>"],"spotify":["121212","1ed760","<path d=\"M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z\"/>"],"netflix":["090909","e50914","<path d=\"M5.398 0v.006c3.028 8.556 5.37 15.175 8.348 23.596 2.344.058 4.85.398 4.854.398-2.8-7.924-5.923-16.747-8.487-24zm8.489 0v9.63L18.6 22.951c-.043-7.86-.004-15.913.002-22.95zM5.398 1.05V24c1.873-.225 2.81-.312 4.715-.398v-9.22z\"/>"],"youtube":["fff","ff0033","<path d=\"M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z\"/>"],"openai":["fff","111","<path d=\"M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z\"></path>"],"adobe":["f00","fff","<path d=\"M13.966 22.624l-1.69-4.281H8.122l3.892-9.144 5.662 13.425zM8.884 1.376H0v21.248zm15.116 0h-8.884L24 22.624Z\"/>"],"apple":["111","fff","<path d=\"M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701\"/>"],"github":["191919","fff","<path d=\"M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12\"/>"],"notion":["fff","111","<path d=\"M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z\"/>"],"discord":["5865f2","fff","<path d=\"M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z\"/>"],"figma":["151515","fff","<path d=\"M15.852 8.981h-4.588V0h4.588c2.476 0 4.49 2.014 4.49 4.49s-2.014 4.491-4.49 4.491zM12.735 7.51h3.117c1.665 0 3.019-1.355 3.019-3.019s-1.355-3.019-3.019-3.019h-3.117V7.51zm0 1.471H8.148c-2.476 0-4.49-2.014-4.49-4.49S5.672 0 8.148 0h4.588v8.981zm-4.587-7.51c-1.665 0-3.019 1.355-3.019 3.019s1.354 3.02 3.019 3.02h3.117V1.471H8.148zm4.587 15.019H8.148c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49h4.588v8.98zM8.148 8.981c-1.665 0-3.019 1.355-3.019 3.019s1.355 3.019 3.019 3.019h3.117V8.981H8.148zM8.172 24c-2.489 0-4.515-2.014-4.515-4.49s2.014-4.49 4.49-4.49h4.588v4.441c0 2.503-2.047 4.539-4.563 4.539zm-.024-7.51a3.023 3.023 0 0 0-3.019 3.019c0 1.665 1.365 3.019 3.044 3.019 1.705 0 3.093-1.376 3.093-3.068v-2.97H8.148zm7.704 0h-.098c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49h.098c2.476 0 4.49 2.014 4.49 4.49s-2.014 4.49-4.49 4.49zm-.097-7.509c-1.665 0-3.019 1.355-3.019 3.019s1.355 3.019 3.019 3.019h.098c1.665 0 3.019-1.355 3.019-3.019s-1.355-3.019-3.019-3.019h-.098z\"/>"],"telegram":["fff","229ed9","<path d=\"M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z\"/>"],"zoom":["fff","287cff","<path d=\"M5.033 14.649H.743a.74.74 0 0 1-.686-.458.74.74 0 0 1 .16-.808L3.19 10.41H1.06A1.06 1.06 0 0 1 0 9.35h3.957c.301 0 .57.18.686.458a.74.74 0 0 1-.161.808L1.51 13.59h2.464c.585 0 1.06.475 1.06 1.06zM24 11.338c0-1.14-.927-2.066-2.066-2.066-.61 0-1.158.265-1.537.686a2.061 2.061 0 0 0-1.536-.686c-1.14 0-2.066.926-2.066 2.066v3.311a1.06 1.06 0 0 0 1.06-1.06v-2.251a1.004 1.004 0 0 1 2.013 0v2.251c0 .586.474 1.06 1.06 1.06v-3.311a1.004 1.004 0 0 1 2.012 0v2.251c0 .586.475 1.06 1.06 1.06zM16.265 12a2.728 2.728 0 1 1-5.457 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0zm-4.82 0a2.728 2.728 0 1 1-5.458 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0z\"/>"],"grammarly":["fff","15c39a","<path d=\"M12 24H.032V12c0-3.314 1.341-6.314 3.504-8.486C5.703 1.344 8.694 0 12 0c3.305 0 6.297 1.344 8.463 3.514 2.164 2.172 3.505 5.172 3.505 8.486s-1.338 6.314-3.505 8.486C18.297 22.656 15.305 24 12 24m2.889-13.137-1.271 2.205h4.418c-.505 2.882-3.018 5.078-6.036 5.078-3.38 0-6.132-2.757-6.132-6.146S8.618 5.854 12 5.854c1.821 0 3.458.801 4.584 2.069l1.143-1.988c-1.493-1.418-3.506-2.29-5.725-2.29-4.6 0-8.332 3.74-8.332 8.355s3.73 8.354 8.332 8.354c4.603 0 8.332-3.739 8.332-8.354 0-.387-.029-.765-.079-1.137z\"/>"],"duolingo":["59cc02","fff","<path d=\"M14.484 18.213c1.142 1.033 2.657 1.662 4.316 1.662l.294-.001c1.985-.038 3.749-.976 4.905-2.422v1.98c0 2.522-2.043 4.568-4.567 4.568H4.569C2.045 23.998.002 21.954.002 19.43v-1.92c1.181 1.443 2.976 2.365 4.985 2.365l.35-.001c1.61-.027 3.076-.646 4.191-1.648.555.764 1.456 1.26 2.473 1.26 1.023 0 1.928-.502 2.483-1.273zm-5.349-.996c-.989 1.022-2.375 1.658-3.909 1.658h-.239c-2.229 0-4.146-1.343-4.987-3.262v-7.16c.281-.64.68-1.216 1.169-1.699-.035-.731.132-1.469.511-2.128.256-.44.867-.504 1.21-.124l.766.851c.007-.003.014-.003.021-.005-.098-.78.037-1.587.419-2.308.24-.45.757-.53 1.114-.164 0 0 3.939 3.979 4.035 4.084 1.542 1.348 4.066 1.287 5.686-.18.002-.003.007-.005.009-.007.042-.042 3.855-3.9 3.855-3.9.3361-.3451.8619-.3101 1.113.164.385.724.518 1.535.417 2.32.002.001.003.001.004.002l.007.002c.001 0 .002 0 .003.001l.776-.86c.342-.38.954-.316 1.207.124.387.673.553 1.427.509 2.173.496.501.897 1.099 1.169 1.762v6.941c-.816 1.978-2.761 3.373-5.032 3.373H18.8c-1.547 0-2.945-.648-3.936-1.686a.8386.8386 0 0 0-.009-.067c.313-.017.528-.162.688-.33.152-.16.299-.397.299-.776 0 0-.022-.312-.024-.324.693.767 1.696 1.249 2.811 1.249 2.092 0 3.787-1.696 3.787-3.787v-2.243c0-2.092-1.697-3.787-3.787-3.787-2.093 0-3.787 1.695-3.787 3.787v2.243c0 .266.027.526.079.776-.712-.784-1.744-1.278-2.842-1.278-1.239 0-2.339.523-3.064 1.355.063-.274.097-.56.097-.853v-2.243c0-2.092-1.697-3.787-3.788-3.787-2.09 0-3.787 1.695-3.787 3.787v2.243c0 2.093 1.697 3.787 3.787 3.787 1.151 0 2.182-.513 2.876-1.322-.008.035-.039.395-.039.395 0 .378.147.616.298.775.16.168.374.312.688.331a.7783.7783 0 0 0-.012.097zm.997.073c.729.131 1.733.305 1.792.305h.157c.059 0 1.789-.303 1.789-.303-.327.705-1.041 1.194-1.869 1.194-.829 0-1.543-.49-1.869-1.196zm-.971-1.379c.246-1.313 1.462-2.259 2.918-2.259 1.324 0 2.521.97 2.763 2.259v.105c0 .082-.029.115-.103.106l-2.658.473h-.157l-2.66-.476c-.075.01-.103-.023-.103-.105Zm8.023-6.392c.255-.14.549-.22.861-.22.992 0 1.798.804 1.798 1.798v1.919c0 .991-.804 1.797-1.798 1.797-.991 0-1.797-.803-1.797-1.797v-1.542c.034.003.068.005.103.005.64 0 1.16-.518 1.16-1.156 0-.312-.125-.596-.327-.804zM5.162 9.461c.227-.104.48-.162.746-.162.991 0 1.798.804 1.798 1.798v1.919c0 .991-.804 1.797-1.798 1.797-.991 0-1.797-.803-1.797-1.797v-1.571c.089.022.182.034.278.034.641 0 1.16-.518 1.16-1.156 0-.342-.149-.65-.387-.862ZM.002 6.554V4.568C.002 2.044 2.045 0 4.569 0h14.865c2.522 0 4.565 2.044 4.565 4.568v2.041a5.1847 5.1847 0 0 0-.164-.197 4.8592 4.8592 0 0 0-.646-2.284c-.433-.754-1.315-1.037-2.07-.786a4.785 4.785 0 0 0-.327-.774h-.001c-.287-.54-.758-.835-1.248-.908-.493-.073-1.033.072-1.464.515l-3.82 3.864c-1.226 1.11-3.127 1.199-4.313.205-.103-.109-4.025-4.071-4.025-4.071-.427-.438-.966-.584-1.46-.51-.489.073-.961.367-1.248.907v.002c-.133.25-.241.508-.327.771-.753-.252-1.635.029-2.071.782 0 0-.001.001-.001.002-.4.694-.613 1.459-.645 2.23-.057.065-.113.13-.167.197z\"/>"],"roblox":["111","fff","<path d=\"M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z\"/>"],"crunchyroll":["fff","ff640a","<path d=\"M2.933 13.467a10.55 10.55 0 1 1 21.067-.8V12c0-6.627-5.373-12-12-12S0 5.373 0 12s5.373 12 12 12h.8a10.617 10.617 0 0 1-9.867-10.533zM19.2 14a3.85 3.85 0 0 1-1.333-7.467A7.89 7.89 0 0 0 14 5.6a8.4 8.4 0 1 0 8.4 8.4 6.492 6.492 0 0 0-.133-1.6A3.415 3.415 0 0 1 19.2 14z\"/>"],"microsoft":["fff","1577cc","<path d=\"M0 0v11.408h11.408V0zm12.594 0v11.408H24V0zM0 12.594V24h11.408V12.594zm12.594 0V24H24V12.594z\"/>"],"googledrive":["fff","159965","<path d=\"M12.01 1.485c-2.082 0-3.754.02-3.743.047.01.02 1.708 3.001 3.774 6.62l3.76 6.574h3.76c2.081 0 3.753-.02 3.742-.047-.005-.02-1.708-3.001-3.775-6.62l-3.76-6.574zm-4.76 1.73a789.828 789.861 0 0 0-3.63 6.319L0 15.868l1.89 3.298 1.885 3.297 3.62-6.335 3.618-6.33-1.88-3.287C8.1 4.704 7.255 3.22 7.25 3.214zm2.259 12.653-.203.348c-.114.198-.96 1.672-1.88 3.287a423.93 423.948 0 0 1-1.698 2.97c-.01.026 3.24.042 7.222.042h7.244l1.796-3.157c.992-1.734 1.85-3.23 1.906-3.323l.104-.167h-7.249z\"/>"],"tiktok":["111","fff","<path d=\"M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z\"/>"],"instagram":["d72971","fff","<path d=\"M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077\"/>"],"whatsapp":["fff","15bd54","<path d=\"M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z\"/>"],"pinterest":["fff","e60023","<path d=\"M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.401.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.354-.629-2.758-1.379l-.749 2.848c-.269 1.045-1.004 2.352-1.498 3.146 1.123.345 2.306.535 3.55.535 6.607 0 11.985-5.365 11.985-11.987C23.97 5.39 18.592.026 11.985.026L12.017 0z\"/>"],"google":["fff","4285f4","<path d=\"M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z\"/>"],"capcut":["fff","111","<path d=\"M24.189 6.442V2.671l-4.535 2.383V4.91c.002-1.505-1.078-2.411-2.638-2.411H2.64C.993 2.5 0 3.407 0 4.91V8.72L6.354 12 0 15.316v3.8C0 20.595 1 21.5 2.64 21.5h14.373c1.56 0 2.639-.907 2.639-2.382v-.197l4.536 2.409v-3.828L13.64 12 24.19 6.443zM9.982 13.873l7.797 4.083H2.157l7.825-4.083zm7.741-7.828l-7.742 4.057-7.825-4.057h15.567z\"></path>"],"gemini":["fff","111","<path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"#3186FF\"></path><path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"url(#lobe-icons-gemini-0-_R_0_)\"></path><path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"url(#lobe-icons-gemini-1-_R_0_)\"></path><path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"url(#lobe-icons-gemini-2-_R_0_)\"></path><defs><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"lobe-icons-gemini-0-_R_0_\" x1=\"7\" x2=\"11\" y1=\"15.5\" y2=\"12\"><stop stop-color=\"#08B962\"></stop><stop offset=\"1\" stop-color=\"#08B962\" stop-opacity=\"0\"></stop></linearGradient><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"lobe-icons-gemini-1-_R_0_\" x1=\"8\" x2=\"11.5\" y1=\"5.5\" y2=\"11\"><stop stop-color=\"#F94543\"></stop><stop offset=\"1\" stop-color=\"#F94543\" stop-opacity=\"0\"></stop></linearGradient><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"lobe-icons-gemini-2-_R_0_\" x1=\"3.5\" x2=\"17.5\" y1=\"13.5\" y2=\"12\"><stop stop-color=\"#FABC12\"></stop><stop offset=\".46\" stop-color=\"#FABC12\" stop-opacity=\"0\"></stop></linearGradient></defs>"],"claude":["fff","111","<path d=\"M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z\" fill=\"#D97757\" fill-rule=\"nonzero\"></path>"],"perplexity":["fff","111","<path d=\"M19.785 0v7.272H22.5V17.62h-2.935V24l-7.037-6.194v6.145h-1.091v-6.152L4.392 24v-6.465H1.5V7.188h2.884V0l7.053 6.494V.19h1.09v6.49L19.786 0zm-7.257 9.044v7.319l5.946 5.234V14.44l-5.946-5.397zm-1.099-.08l-5.946 5.398v7.235l5.946-5.234V8.965zm8.136 7.58h1.844V8.349H13.46l6.105 5.54v2.655zm-8.982-8.28H2.59v8.195h1.8v-2.576l6.192-5.62zM5.475 2.476v4.71h5.115l-5.115-4.71zm13.219 0l-5.115 4.71h5.115v-4.71z\" fill=\"#22B8CD\" fill-rule=\"nonzero\"></path>"],"deepseek":["fff","111","<path d=\"M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z\" fill=\"#4D6BFE\"></path>"]}
+// Google Play product artwork, matched by explicit names only.
+const artwork={"soundcloud":"rfmCNUApzYntPTdAVmor5vpaOGxIUJWNlpED2pwKcDuCTUaf_2vJlOALNzX1PiejSgZIuAT8k0F5xIBU58JG3g","onedrive":"pkzkr91OWFffdDGZ9706Ev2lxjM1pMizefY__r8JkCAtNVO-hmaMG2Qfx9ngpu7V7K4Yx_E7csAMl6fP7dGNS28","deezer":"RFBXn4V0H8Zmi3_jViu73GTpQOmGmrvG7mdM1ynStAAYEd2aOLo5G0v9AHSUMwia1lQGI-c5oXMzZJCq0RMlJA","wps":"IrviqpGmCduI8CYHUyUVPa2V4a8e1FOxO8tYCUUvaYSHGhih4BdPyjtInBf8SZokbpT6-NImQP6-BM2rQu_UgA","bilibili":"qFtim49LDuuxWOrL9isvvwYAaPjdxOybw-7e_3dfGYe74XC8gtS9rfbo8m2gqJ4_2ip9aqnDHu7TlEJCBpnuglQ","brainly":"IrrGVigSrdYk-NF6jWo16pmgkbzSuSI8DVcDpcIjbKTx4RNN1AfDOQvvKAK7l2VBI4PO5s3yuCHhD1XR4eq1Tg","surfshark":"z1NtERzo1BXeZvZheqYKtSEv-3X_p0e_Ho1Bq74j4Vt5Pl_FmboPyuFHmRRmpu9qKWMnWqLXFuUYu2mCm2RZGcY","nordvpn":"8yhQejdntBkaku4Vt-HD9f8Ujcl1EJeE1WX2ypEMEzPxY-8AG9-rLjm8OVKmIpmmBC2uWhlqCzKI8be3XkFlIDQ","expressvpn":"TDSNIR7vHGtqAn1oXcFXtQKULR41HEfV-mwrMNDU7OfgNFd5RBKs1mjRoGfJLa_Z4jbvy18otK-VGu66lA-rww","hbo":"wKJ5hN5CmSBWXPBVYYuRENzcEVb7FB6NyibjKqPT4SB0eoZ7Fww2jq-OhUDCxEPGALrSekQaazrHLSBwVb6T4A","quillbot":"vskSjM5hCz6fteRZ5BiUKYCHTYDeMKVghFdhW0bwdXI0GoJASEbrkzj6FPztOuyIBQoR702uyc52ybQ-meb5","youku":"FBDWFz1vHLA4kmIeE255tKNDxibChLAVQ8MSrrAxUPfYp0inm16nf-ZMIwBWW7edQ6mtymAEWeqRhkny-H47","deepl":"ZDpFUCFasEhQPdTToEnUj-RhLpMoPg4ZZTzb2TELmtzg8w0452YQaoVb32W2KsnXO1ITbBgBoRSE1NqjnV-yuQ","coursera":"LbjoYTPK5ZlNO3GDMZsFoGoRXHLoA2iTAUvJF7ePRZzbRPu7En-Go3wWXPXEdCL6grpkPHHavvzalozZrbJi","getcontact":"jBFbuUNAErBnt6Zfma8_MlcZNcARpNyXE06WoavbspXscOaQesCZSuwI0tUf8-rU2krf4u5kA5S1lQ6BrlsT","meitu":"47cILg8j7_p5Tno08LuEpELeJRl0q_G69LJTm1SVFM96bpe28Fp-2P2a8_XthWQm7x-m3hrR1BQJ2KWjos0QbA","canva":"pcsb/AEecphakZGU8SRSPPFpQK7vlkPmsVQOGr69K0Ag0HiYgPol7ZVOCQHfOfeL4pMIQWsOUXuWwGnNfz-6WaDrQg2-Z-WGxv9ExGbc","capcut":"M78HyakHaxKrjoeqYx41E9DXfVYYtx67nvc7Ks4G4zFQeaAJdGCi8gzzGSrHIwlrmnJS6zD9S4fAXqdEwfuHQAQ","chatgpt":"T9J8e9oxxPd600j_KPM4KK2GHfNpUpGBdTy8lHPXBXpOUfGusRuZXj0UMgFNrP8we6LVt9V-AibEgcLootE6VK4","spotify":"IzQgYCcnCFCD08GR-3bdtcT8xzOvrNkC84avGT5CwTX2VIqmTmKKJcP_Cd4JoBOdmCMlTndlOzV6hrthg2fOWA","wink":"cshtf7MBtmCo5hOjigtUOLgpCcx-ZkQ_eisfmSvK0QZBKSG5bp4MEIH9iqdGYWnUK0B1bEc6iQ10p7WVZYVW7A","remini":"9RmPcE8hzIr9M9_1PiIvzmhg70zW2whRd26n2GMOIT9xRtUR18U00d_U5Ldcdac3NlwUL5Es_MN4vwqCR5LIPA","picsart":"wXk_X0uT6AeWv5TFfheHP8NrOmtz17BX-2uEZ7H4naTIzuFpSIfohvQTA4pKOCF71TmeUF3DfMAGq1SlK2hH7Qk","alightmotion":"LRjRXaVEtoeHyiFcnMLCHs1ZJV8Q4q70PggflRDAfgOkulzFTbJg65y0drg6Yapo22Xoos_XCbyh7EgycBhQ","disneyplus":"-r7uacR81yPjI76EDR3xP7K3DB_HbZ1bAv2WigmpTixHdBtIr0WpyjUj3L_h-jYBVK7N6DhOiY4Y8GUvaNTE","wetv":"5JLdeSShdqWgjwNk1Abeof3jjlSQghP3BM_5W-y0WBMtMI0AZYe2GnXwKVFUWqdX2ZwlQ4LkRAnWbnRM7Dcg","viu":"8ZO70CvbYfIgE0VMdNBfp6blhsBmhmJXQq9hkDP28x865TxludfWNUGT5cip4ofDc97Ru0OSchzkc45mVt6Ekq8","vidio":"SfWzLXzi9uSRLuy_tnmOrf3h7GFB_zQUcFU6S18l3UzyW1WoF9WqVa-tibyK8_AfXgvPLYMzbUQsRqaYBqCyVQ","iqiyi":"iUZn6wsW_uxDpk26zrXFepfjJRdRdPNo35xhRB91DK9LW0o9OrGGW8Vxjw_omXU0YFM81r2khmpchsNb-lX2jfE","primevideo":"NnoDzfxkvlsAvU8jzoPeK8aaxbcU2sEH_btwgMQ2xI88_qtrNGQuf1vlFkxSiQODyKVFZ3-s71sU1MHyV-vc9Q","lightroom":"ALv_YzwUQTXc17qvu2oy7JTl8Qn-zm22M4FoZKVv2Ru541nDa2EltKPSlv_KyQGacLdpHLotR9Z98bamyEd9rKc","netflix":"fXVS45nukV1x9PYVSKHkCQK0QGCOishIvAOxIZS3sgRem8HS7l9l94_Ggj-WZPrTLePRdNYN4pp4SPAQL7oS0PU","youtube":"QNmuZQc9I6Zbe3mWnSr0hycnENqGFCI5p3yE29Hkxtf22T0IWS6zTrpxULLyyjWpB7ONAXDsDQXnXcVWokl3eg","truecaller":"kVMxXC3fV4cyG56MZunYS2-HYaHh3eM3YTWoDbYaN5-G9xIU2k235hHVQmRrm79tzBSzt0cZ6GsBbzGzGbbMwg","tiktok":"2o7iuqPe-0msP3DvNhzoOgNo4eZ6GkL_RtGVeKyBn5UBQAW5cw-GW5V3wDOHB1yTQuqWzrFLFOv2u4_5ea1uhg","duolingo":"pqFmHbv3xch90DSVOb5yPXiTSzhRUNeKwayFQog3ljIBfvDGyUBAJv7wX1ympc5mE__G6Mult5pd4siYXsp4Bg","telegram":"PyZ3akMGXPV0tKKirKNwfO--PSQW3FHR6rD_H9mAaukZ8LiHyYFuBLeU8UZ2ok6r5SP79-3prkfybWKh98AZAD0","wattpad":"oTgNY0uhLlzHhjLDjfGF-cOQUREyoOuJktjdUPgZgjzdoV1-TkTLFV-yRChWjmpAbZexGTR32YGBxJpj9SfNrQ","googleone":"pnaxOl9i4YnkYKGMYkH17y_hA_FJOZRahlRGHQaaEGuLwPme68AfPShN2na5dEGOsem3hEzFvWXMz62WPVx8","vsco":"vnhuONWj1eQRuFt0nNYINChFzh2hbUvFnAkrgwAEmU5wXfufbsuWIrjZyVtuw_pYEDhJGPMxuCncZfpQyyvdhg","inshot":"nczoHs9drYl2NmBXMfye0cMNpAnW14_mB1WUaVYzPH6wM-AhQfcPrLIL7CP8jRHnE7IVf8OiTXHhpq-dXTnS8w","filmora":"6C9etLjvOfTu6zwO0-X7mmGKv2H9fsMVmv7Qb1WGbeIthx_eV8EtO5sH1xC3nHva9f4JrtTkc5xcTc3orSen"}
+const aliases={bstation:"bilibili",wpsoffice:"wps",getkontak:'getcontact',getcontac:'getcontact',getcontak:'getcontact',gptplus:'chatgpt',gptpro:'chatgpt',ytpremium:'youtube',ytprem:'youtube',canvapro:'canva',netflik:'netflix',office365:'microsoft',icloud:'apple',adobepremiere:'adobe',adobelightroom:'lightroom',disney:'disneyplus',amazonprime:'primevideo',amazonprimevideo:'primevideo',meituwink:'wink'}
+const appKeys=new Set([...Object.keys(artwork),...Object.keys(marks),...Object.keys(aliases)])
+function appKey(title){
+ const words=title.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+ const matches=[]
+ for(let i=0;i<words.length;i++){
+  let part=''
+  for(let end=i;end<Math.min(i+4,words.length);end++){
+   part+=words[end]
+   if(appKeys.has(part))matches.push([part, end-i])
+   else if(end===i){
+    const base=part.replace(/(premium|pro|plus|vip|private|sharing)$/,'')
+    if(base.length>=4&&appKeys.has(base))matches.push([base,0])
+   }
+  }
+ }
+ matches.sort((a,b)=>b[1]-a[1])
+ const best=matches.filter(m=>m[1]===matches[0][1]).map(([key])=>aliases[key]||key)
+ return new Set(best).size===1?best[0]:''
+}
+let iconNo=0
+function icon(p){
+ const name=(p.title||'').trim(),term=name.toLowerCase().replace(/[^a-z0-9]/g,'')
+ const key=appKey(name)
+ const hue=Array.from(term).reduce((h,c)=>(h*31+c.charCodeAt(0))%360,220)
+ const letters=Array.from(name.split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase()).slice(0,2).join('')
+ const fallback='<span class="initial" style="background:hsl('+hue+' 60% 38%)">'+esc(letters||'＋')+'</span>'
+ let logo=''
+ if(marks[key]){
+  const [bg,fg,path]=marks[key]
+  logo='<svg viewBox="-4 -4 32 32" style="background:#'+bg+'" fill="#'+fg+'" aria-hidden="true">' +path.replaceAll('_R_0_', 'i'+(++iconNo))+'</svg>'
+ }
+ if(artwork[key]&&!p.image)logo+='<img alt="" referrerpolicy="no-referrer" src="https://play-lh.googleusercontent.com/'+artwork[key]+'=w240-h480" onerror="this.remove()">'
+ const custom=p.image?'<img alt="" src="'+esc(p.image)+'" onerror="this.remove()">':''
+ return '<span class="icon" role="img" aria-label="'+esc(name||'Aplikasi')+'">'+fallback+logo+custom+'</span>'
+}
+function modal(html){clearInterval(timer);$('#body').innerHTML=html;box.showModal();box.scrollTop=0}
+box.onclose=()=>{clearInterval(timer);if($('#privateNotes'))$('#body').replaceChildren()}
+window.onunhandledrejection=e=>alert(e.reason.message||'Gagal. Coba lagi.')
+async function call(action,data={}){
+ document.body.classList.add('busy')
+ try{
+ const res=await fetch(apiURL,{method:'POST',body:JSON.stringify({...data,action,token}),credentials:'omit'})
+ const reply=await res.json()
+ if(reply.error)throw Error(reply.error)
+ return reply.data
+ }finally{document.body.classList.remove('busy')}
+}
+function login(mode='login',email='',name=''){
+ const register=mode==='register',enter=mode==='login',verify=mode==='activate'
+ const title=enter?'Masuk':register?'Daftar':verify?'Verifikasi email':'Lupa kata sandi'
+ modal('<div class="storeName">Affan Store</div><h2>'+title+'</h2><form class="stack" id="authForm">'+
+ (register?'<label>Nama<input name="display" autocomplete="name" required maxlength="50"></label>':'')+
+ '<label>Email<input type="email" name="email" autocomplete="username" value="'+esc(email)+'" '+(verify?'readonly':'')+' required maxlength="200"></label>'+
+ (verify?'<small>Periksa inbox dan spam. Kode berlaku 10 menit. Jika email sudah terdaftar, pilih Masuk atau Lupa kata sandi.</small><label>Kode verifikasi<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>':'')+
+ (verify||enter?'<label>'+(verify?'Kata sandi baru':'Kata sandi')+'<input required name="pass" type="password" autocomplete="'+(enter?'current':'new')+'-password" minlength="10" maxlength="128" placeholder="Minimal 10 karakter"></label>':'')+
+ '<small role="status"></small><button class="primary">'+(enter?'Masuk':verify?'Simpan kata sandi':'Kirim kode verifikasi')+'</button></form><div class="row">'+
+ (enter?'<button onclick="login(\'register\')">Daftar</button><button onclick="login(\'reset\')">Lupa kata sandi</button>':'<button onclick="login()">Kembali ke Masuk</button>')+'</div>')
+ const f=$('#authForm'),status=f.querySelector('small[role]')
+ f.onsubmit=async e=>{
+  e.preventDefault()
+  const data=new FormData(f),email=data.get('email').trim().toLowerCase(),button=f.querySelector('button')
+  button.disabled=true;status.textContent='Memproses…'
+  try{
+   if(!verify&&!enter){
+    await call(mode,{email})
+    if(f.isConnected)login('activate',email,data.get('display')||'')
+    return
+   }
+   const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(data.get('pass')),'PBKDF2',false,['deriveBits'])
+   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('AffanStore/v1/'+email),iterations:600000,hash:'SHA-256'},key,256)
+   const proof=Array.from(new Uint8Array(bits),n=>n.toString(16).padStart(2,'0')).join('')
+   const result=await call(mode,{email,name,proof,code:data.get('code')})
+   if(verify){login('login',email);$('#authForm small[role]').textContent='Kata sandi tersimpan. Silakan masuk.'}
+   else{sessionStorage.affan=result;location.reload()}
+  }catch(err){status.textContent=err.message}
+  finally{button.disabled=false}
+ }
+}
+async function load(){
+ if(!apiURL||location.hash==='#uji')state={products:examples,demo:true}
+ else{
+ state=await call('list',{visit:!sessionStorage.visitCounted})
+ sessionStorage.visitCounted='1'
+ }
+ if(!state.user&&!state.admin&&token&&!state.demo){token='';delete sessionStorage.affan}
+ cart=state.demo?[]:state.user?state.cart:JSON.parse(localStorage.guestBasket||'[]')
+ $('#cartBtn').hidden=!!state.demo
+ $('#profile').hidden=!state.user
+ if(!state.admin)manage=false
+ else if(!state.demo)manage=true
+ $('#visits').textContent=state.hidden||state.demo?'':(state.visits||0).toLocaleString('id-ID')+' kunjungan'
+ $('#note').textContent=state.demo?'Pratinjau • Harga dan stok contoh. Belum menerima pesanan.':state.open?'':'Toko sedang tutup.'
+ const account=$('#account')
+ account.hidden=!!state.user&&!state.admin
+ account.textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
+ account.onclick=state.admin?()=>{manage=!manage;render()}:state.demo?preview:()=>login()
+ $('#filter').innerHTML='<option value="">Semua jenis</option>'+[...new Set(state.products.map(p=>p.category))].map(x=>'<option>'+esc(x)+'</option>').join('')
+ render()
+ if(state.user&&localStorage.guestBasket){
+  const guest=JSON.parse(localStorage.guestBasket)
+  if(guest.length&&confirm('Gabungkan keranjang tamu dari browser ini ke akun @'+state.user.login+'?')){
+   const merged=[...cart,...guest.filter(id=>state.products.some(p=>p.id===id))]
+   if(merged.length>30)return alert('Keranjang gabungan melebihi 30 item.')
+   await setCart(merged);delete localStorage.guestBasket
+  }
+ }
+}
+const shield='<svg aria-hidden="true" width="20" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>'
+const tick='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path fill="#1586fa" d="M12 0l3 2 4 .4 1.3 3.5L23 8l-.6 4 .6 4-2.7 2.1-1.3 3.5-4 .4-3 2-3-2-4-.4-1.3-3.5L1 16l.6-4L1 8l2.7-2.1L5 2.4 9 2Z"/><path d="m7 12 3 3 7-7" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>'
+function score(){const r=state.ratings;return r?.count?r.average.toFixed(1).replace('.',',')+' / 5 · '+r.count+' penilaian':'Belum ada penilaian'}
+function seller(){return '<div class="merchant">AffanStore '+tick+'<span class="score">'+score()+'</span></div>'}
+function warranty(text){return '<div class="warranty">'+shield+'<span><b>Garansi</b><br>'+esc(text||'Belum dicantumkan. Tanyakan ke admin sebelum membeli.')+'</span></div>'}
+function terms(){modal(seller()+'<h2>Informasi garansi</h2><p>Garansi mengikuti ketentuan setiap paket. Cek detail sebelum membeli. Untuk mengajukan klaim, kirim nomor pesanan dan kendala melalui ruang bantuan.</p>'+state.products.filter(p=>p.warranty).map(p=>warranty(p.title+' · '+p.duration+' — '+p.warranty)).join('')+'<button class="primary wide" onclick="support()">Ruang bantuan</button>')}
+let activeGroup=''
+function groupNames(){return state.groups||['Aplikasi Premium','Sosial Media','Layanan Lainnya']}
+function drawGroups(){
+ const names=['',...groupNames()],bar=$('#groups')
+ if(!names.includes(activeGroup))activeGroup=''
+ if(bar.dataset.names!==JSON.stringify(names)){
+  bar.dataset.names=JSON.stringify(names)
+  bar.innerHTML=names.map((n,i)=>'<button data-group="'+i+'">'+esc(n||'Semua')+'</button>').join('')
+  bar.onclick=e=>{
+   if(e.target.dataset.group===undefined)return
+   activeGroup=names[e.target.dataset.group]
+   $('#filter').value=''
+   render()
+   e.target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})
+  }
+ }
+ Array.from(bar.children).forEach((b,i)=>b.setAttribute('aria-pressed',names[i]===activeGroup))
+}
+function groupsBox(){
+ const names=groupNames()
+ modal('<h2>Kategori layanan</h2><p>Geser kategori di katalog untuk memilih layanan. Pindahkan produk sebelum menghapus kategori.</p><div id="groupRows">'+names.map((n,i)=>'<div class="row"><b>'+esc(n)+'</b><button data-rename="'+i+'">Ubah</button><button data-remove="'+i+'">Hapus</button></div>').join('')+'</div><form><label>Nama kategori<input required maxlength="40" placeholder="Contoh: Hiburan"></label><button class="primary">Tambah kategori</button></form>')
+ const f=$('form'),input=f.querySelector('input')
+ let original=''
+ async function submit(data){
+  await call('serviceGroup',{...data,rev:state.rev})
+  activeGroup=''
+  await load()
+  if(state.admin&&f.isConnected)groupsBox()
+ }
+ $('#groupRows').onclick=e=>{
+  const d=e.target.dataset
+  if(d.rename!==undefined){
+   original=input.value=names[d.rename];input.focus()
+   f.querySelector('button').textContent='Simpan perubahan'
+  }
+  if(d.remove!==undefined&&confirm('Hapus kategori '+names[d.remove]+'?'))submit({original:names[d.remove],remove:true})
+ }
+ f.onsubmit=e=>{e.preventDefault();submit({original,name:input.value.trim()})}
+}
+function render(){
+ drawGroups()
+ $('.trust .score').textContent=score()
+ $('#terms').innerHTML=shield+'Info garansi'
+ document.body.classList.toggle("managing",manage)
+ cartCount()
+ const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
+ $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
+ $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="groupsBox()">Kategori layanan</button><button onclick="categoriesBox()">Jenis akun</button><button onclick="sourceBook()">Catatan pemasok</button><button onclick="counterBox()">Kunjungan</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
+ $('main').innerHTML=state.products.map((p,i)=>(activeGroup&&(p.group||groupNames()[0])!==activeGroup)||($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em class="'+(p.available?'':'sold')+'">'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+(p.followers?'Mulai ':'')+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
+}
+$('#query').oninput=$('#filter').onchange=render
+function profileBox(){
+ modal('<h2>Akun saya</h2><b>@'+esc(state.user.login)+'</b><p>'+esc(state.user.email)+'</p><div class="stack"><button onclick="historyBox()">Riwayat pesanan</button><button onclick="cartBox()">Keranjang saya</button><button onclick="support()">'+(state.admin?'Chat pelanggan':'Riwayat bantuan')+'</button><button onclick="logout()">Keluar</button></div>')
+}
+function priceList(p){
+ const cfg=p.followers
+ if(!cfg?.prices)return ''
+ return '<div class="priceList">'+cfg.steps.map((n,j)=>'<div><span>'+n.toLocaleString('id-ID')+' '+cfg.unit+'</span><b>'+money(cfg.prices[j])+'</b></div>').join('')+'</div>'
+}
+function details(i){
+ const p=state.products[i]
+ modal(seller()+'<div class="detailPic">'+icon(p)+'</div><h2>'+esc(p.title)+'</h2><div class="row"><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><em>Stok '+p.available+'</em></div><p>'+esc(p.description?.trim()||('Paket '+p.title+' kategori '+p.category+' untuk '+p.duration+'.'))+'</p>'+priceList(p)+warranty(p.warranty)+'<h3>'+(p.followers?'Mulai ':'')+(p.normal?'<s>'+money(p.normal)+'</s> ':'')+money(p.price)+'</h3>'+(state.demo?'':'<button class="wide" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>+ Keranjang</button>')+'<button class="primary wide" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>')
+}
+function cartCount(){$('#cartBtn').textContent='Keranjang ('+cart.length+')'}
+function basket(){
+ return cart.map(id=>state.products.find(p=>p.id===id)).filter(Boolean)
+}
+async function setCart(ids){
+ if(state.user)await call('cart',{before:cart,ids})
+ else localStorage.guestBasket=JSON.stringify(ids)
+ cart=ids;cartCount();cartBox()
+}
+async function alter(i,n){
+ const p=state.products[i],ids=basket().map(x=>x.id)
+ if(n>0){
+  if(ids.length>=30||ids.filter(id=>id===p.id).length>=p.available)return alert('Stok atau batas keranjang tercapai.')
+  ids.push(p.id)
+ }else if(ids.includes(p.id))ids.splice(ids.indexOf(p.id),1)
+ await setCart(ids)
+}
+function cartBox(){
+ const items=basket(),total=items.reduce((n,p)=>n+p.price,0)
+ let blocked=!items.length||!state.open||cart.length!==items.length||total>10000000
+ const rows=[...new Set(items)].map(p=>{
+  const qty=items.filter(x=>x===p).length,i=state.products.indexOf(p)
+  if(qty>p.available)blocked=true
+  return '<div class="cartItem"><div class="row">'+icon(p)+'<b>'+esc(p.title)+'</b><span>'+money(qty*p.price)+'</span></div><small>'+esc(p.category)+' · '+esc(p.duration)+' · Stok '+p.available+'</small><div class="row"><button onclick="alter('+i+',-1)">−</button>'+qty+'<button onclick="alter('+i+',1)" '+(qty>=p.available?'disabled':'')+'>+</button><button onclick="removeLine('+i+')">Hapus</button></div></div>'
+ }).join('')
+ modal('<h2>Keranjang</h2><div class="storeName">Affan Store</div>'+(!state.user?'<p>Keranjang tamu tersimpan di browser ini. Masuk untuk menyimpan belanja di akun.</p><button onclick="login()">Masuk / Daftar</button>':'')+(rows||'<p>Belum ada produk.</p>')+(cart.length!==items.length?'<button onclick="setCart(basket().map(p=>p.id))">Bersihkan produk yang dihapus</button>':'')+'<h3>'+(items.some(p=>p.followers)?'Mulai ':'Total ')+money(total)+'</h3>'+(blocked&&items.length?'<p>Periksa stok, status toko, atau batas total Rp10 juta.</p>':'')+'<button class="wide primary" onclick="buy(-1)" '+(blocked?'disabled':'')+'>Checkout</button><button class="wide" onclick="box.close()">Lanjut belanja</button>')
+}
+function removeLine(i){setCart(basket().filter(x=>x!==state.products[i]).map(x=>x.id))}
+function quantityBox(p,i){
+ const cfg=p.followers
+ if(!cfg)return ''
+ if(cfg.prices){
+  const profile=cfg.unit==='Followers',initial=cfg.steps[cfg.prices.indexOf(p.price)]
+  const buttons=cfg.steps.map((n,k)=>'<button type="button" data-qty="'+n+'">'+n.toLocaleString('id-ID')+' '+cfg.unit+'<strong>'+money(cfg.prices[k])+'</strong></button>').join('')
+  return '<fieldset class="socialBox"><legend>'+esc(p.title)+'</legend><b>Pilih paket</b><div class="steps fixed">'+buttons+'</div><input hidden id="qty'+i+'" type="number" value="'+initial+'"><output id="quote'+i+'"></output><label>'+(profile?'Username tujuan':'Tautan postingan atau video')+'<input id="handle'+i+'" required '+(profile?'maxlength="65" placeholder="@username"':'type="url" maxlength="408" placeholder="https://…"')+' autocapitalize="none"></label><small>Pastikan tujuan benar dan bisa diakses publik. Jangan kirim sandi atau OTP.</small></fieldset>'
+ }
+ return '<fieldset class="socialBox"><legend>'+esc(p.title)+'</legend><b>Jumlah followers</b><div class="steps">'+cfg.steps.map(n=>'<button type="button" data-qty="'+n+'">'+n.toLocaleString('id-ID')+'</button>').join('')+'</div><label '+(cfg.custom?'':'hidden')+'>Jumlah custom (maks. '+cfg.max+')<input id="qty'+i+'" type="number" step="1" min="'+cfg.steps[0]+'" max="'+cfg.max+'" value="'+cfg.steps[0]+'" required></label><output id="quote'+i+'"></output><label>Username tujuan<input id="handle'+i+'" required maxlength="65" pattern="@?[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,63}" placeholder="@username" autocapitalize="none"></label><small>Periksa nama akun. Jangan kirim sandi atau OTP.</small></fieldset>'
+}
+function buy(i){
+ const items=basket(),bulk=i===-1
+ const p=bulk?{title:'Keranjang',duration:items.length+' item',price:items.reduce((n,x)=>n+x.price,0),description:items.map(x=>x.title+' · '+x.category+' · '+x.duration+' · '+(x.followers?'mulai ':'')+money(x.price)).join('\n')}:state.products[i]
+ const selected=bulk?items:[p]
+ const test=state.demo&&location.hash==='#uji'
+ modal(seller()+icon(p)+'<h2>'+esc(p.title)+'</h2>'+(bulk?'':kind(p))+'<p>'+esc(p.duration)+' · '+(selected.some(x=>x.followers)?'Mulai ':'')+money(p.price)+'</p><p>'+esc(p.description)+'</p>'+warranty(bulk?[...new Set(items.map(x=>x.title+' · '+x.duration+' — '+(x.warranty||'Belum dicantumkan')))].join('\n'):p.warranty)+
+ '<form>'+selected.map(quantityBox).join('')+'<label>Nama pembeli<input name="name" required maxlength="60" autocomplete="name" placeholder="Nama kamu"></label>'+
+ '<label>Email atau WhatsApp <b>(wajib)</b><input aria-describedby="contactHelp" name="contact" required maxlength="119" placeholder="nama@email.com atau 08…" autocapitalize="none"></label><small id="contactHelp">Isi salah satu kontak aktif agar kami bisa mengonfirmasi pembayaran dan membantu pengiriman data akun. Pilih email jika ingin menerima salinan melalui email. Periksa kembali sebelum membayar.</small>'+
+ '<label>Catatan (opsional)<textarea name="note" rows="2" maxlength="300" placeholder="Pesan untuk admin"></textarea></label>'+
+ '<small>'+(test?'Uji pindai saja. QRIS asli, jangan transfer. Data tidak dikirim.':state.demo?'Simulasi saja. Data tidak dikirim.':'Kontak dan bukti pembayaran disimpan untuk memproses pesanan.')+'</small>'+
+ '<button id="payNow" class="primary">'+(test?'Uji QRIS':state.demo?'Lihat simulasi':'Lanjut bayar')+' · '+money(p.price)+'</button></form>')
+ const f=$('form')
+ const picks=[]
+ function quote(){
+  let total=0
+  selected.forEach((x,j)=>{
+   if(!x.followers){total+=x.price;return}
+   const input=$('#qty'+j),qty=Number(input.value)
+   const amount=x.followers.prices?x.followers.prices[x.followers.steps.indexOf(qty)]:Math.ceil(x.price*qty/x.followers.steps[0])
+   total+=amount
+   picks[j]={qty,unit:x.followers.unit,target:$('#handle'+j).value.trim()}
+   $('#quote'+j).textContent=input.validity.valid?money(amount):'Periksa jumlah'
+   input.closest('fieldset').querySelectorAll('[data-qty]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.qty)===qty))
+  })
+  if(picks.length)$('#payNow').textContent='Lanjut bayar · '+money(total)
+  return total
+ }
+ f.querySelectorAll('[data-qty]').forEach(btn=>btn.onclick=()=>{
+  btn.closest('fieldset').querySelector('input[type=number]').value=btn.dataset.qty
+  quote()
+ })
+ f.addEventListener('input',quote)
+ quote()
+ if(state.user){f.elements.contact.value=state.user.email;f.elements.namedItem('name').value=state.user.login}
+ f.oninput=e=>e.target.setCustomValidity('')
+ f.onsubmit=async e=>{
+ e.preventDefault()
+ const data=new FormData(f),name=data.get('name').trim(),contact=data.get('contact').trim(),note=data.get('note').trim()
+ const email=contact.includes('@')?contact:'',phone=email?'':contact.replace(/[ ()-]/g,'').replace(/^\+62/,'62').replace(/^08/,'628')
+ if(!name)f.elements.namedItem('name').setCustomValidity('Isi nama pembeli.')
+ if(email?!/^[a-z0-9_+.-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(email):!/^628\d{7,12}$/.test(phone))f.elements.contact.setCustomValidity('Masukkan email atau nomor WhatsApp Indonesia yang valid.')
+ if(!f.reportValidity())return
+ if(state.demo){
+ modal('<h2>'+esc(p.title)+'</h2><b>'+money(p.price)+'</b>'+(test?'<p role="alert" style="color:#a12b16;font-weight:bold">QRIS asli · Jangan transfer</p><div id="qr"></div><p>Pindai untuk mengecek affanstore dan nominal '+money(p.price)+', lalu batalkan di aplikasi pembayaran. Tidak ada pesanan atau verifikasi dana.</p>':'<p>Simulasi selesai. Toko belum menerima pembayaran.</p>')+'<button onclick="box.close()">Selesai</button>')
+ if(test)drawQR(p.price)
+ return
+ }
+ const price=quote()
+ const {id,key,number}=await call('order',{name,email,phone,note,pid:p.id,ids:bulk?cart:undefined,price,picks})
+ if(bulk){cart=[];cartCount();if(!state.user)delete localStorage.guestBasket}
+ if(state.user)state.mine.unshift({id,key,number,title:p.title,price,status:'Bayar'})
+ else localStorage.affanOrders=JSON.stringify([{id,key,number},...saved()].slice(0,30))
+ track({id,key,number})
+ }
+}
+const saved=()=>state.user?state.mine:JSON.parse(localStorage.affanOrders||'[]')
+function preview(){
+ modal('<h2>Masuk / Daftar</h2><p>Login pemilik belum tersambung. Dashboard asli hanya muncul setelah akun pemilik terverifikasi.</p><button onclick="samplePanel()">Pratinjau Dashboard</button>')
+}
+function samplePanel(){
+ modal('<h2>Dashboard</h2><em>Contoh · tanpa akses admin</em><h3>1 penjualan · Rp15.000</h3><div class="row"><button onclick="historyBox()">Cari pesanan</button><button onclick="support()">Ruang bantuan</button></div><h3>Produk</h3>'+examples.map(p=>'<p>'+esc(p.title)+' · '+money(p.price)+' · Stok '+p.available+'</p>').join('')+'<small>Pengaturan stok, balasan dan ACC memerlukan login pemilik.</small>')
+}
+function kind(x){
+ const current=state.products.find(p=>p.id===x.pid)?.category
+ const label=x.category?'Jenis akun · '+x.category:current?'Kategori saat ini · '+current:'Jenis akun tidak tercatat'
+ return '<span class="kind'+(x.category?'':' old')+'">'+esc(label)+'</span>'
+}
+function orderLines(o){
+ const lines=o.lines?.length?o.lines:[o]
+ return lines.map(x=>{
+  const product=state.products.find(p=>p.id===x.pid)
+  return '<span class="orderLine">'+icon({title:x.title,image:product?.image})+'<span>'+esc(x.title)+kind(x)+'</span>'+(lines.length>1?'<small>'+money(x.price)+'</small>':'')+'</span>'
+ }).join('')
+}
+async function historyBox(focus='',notice=''){
+ const local=saved()
+ modal('<h2>Pesanan saya</h2><small>'+(state.user?esc(state.user.login)+' · '+esc(state.user.email):'Tamu · Riwayat di perangkat ini')+'</small><p id="orderNews">'+esc(notice)+'</p><div id="orderTools"><input type="search" placeholder="Produk, nomor, jenis akun" aria-label="Cari pesanan"><select aria-label="Filter pesanan"><option value="">Semua</option><option>Bayar</option><option>Diperiksa</option><option value="Disetujui">Lunas</option><option value="review">Belum dinilai</option><option>Ditolak</option><option>Kedaluwarsa</option></select></div><div id="orderList">Memuat pesanan…</div><details id="orderLookup" '+(!local.length?'open':'')+'><summary>Cari dengan kode akses</summary><form><label>Nomor pesanan<input name="number" placeholder="AF-…" required></label><label>Kode akses pribadi<input name="pin" required autocomplete="off"></label><button class="primary">Cari pesanan</button></form>'+(state.demo?'<p>Contoh · AF-DEMO-1 / uji</p>':'')+'</details>')
+ const list=$('#orderList'),q=$('#orderTools input'),filter=$('#orderTools select')
+ let rows=[],pending=false
+ function paint(){
+  list.innerHTML=rows.map((o,i)=>{
+   if(!(o.number+' '+o.title+' '+(o.lines||[o]).map(x=>x.category||state.products.find(p=>p.id===x.pid)?.category||'').join(' ')).toLowerCase().includes(q.value.trim().toLowerCase()))return ''
+   if(filter.value==='review'?o.status!=='Disetujui'||o.rating:filter.value&&filter.value!==o.status)return ''
+   const done=o.status==='Disetujui',wait=['Bayar','Diperiksa'].includes(o.status)
+   const label=done?(o.delivered?'Berhasil · Terkirim':'Lunas · Diproses'):o.status==='Bayar'?'Belum dibayar':o.status
+   const action=done?(o.delivered?o.rating?'★ '+o.rating+'/5 · Lihat akun':'Lihat akun & beri nilai':'Lihat progres'):o.status==='Bayar'?'Lanjut bayar':'Lihat detail'
+   return '<button class="orderCard '+(o.id===focus?'current':'')+'" data-index="'+i+'"><span class="row"><small>'+esc(o.number||o.id)+' · '+new Date(o.time).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})+'</small><em class="'+(done?'':wait?'waiting':'inactive')+'">'+esc(label)+'</em></span>'+orderLines(o)+'<span class="row"><b>'+money(o.price)+'</b><span class="cta">'+action+' →</span></span></button>'
+  }).join('')||'<p>'+(rows.length?'Tidak ada pesanan yang cocok.':'Belum ada pesanan.')+'</p>'
+ }
+ q.oninput=filter.onchange=paint
+ list.onclick=e=>{const card=e.target.closest('[data-index]');if(card)track(rows[card.dataset.index])}
+ async function refresh(){
+  if(pending||!list.isConnected||!box.open||document.hidden)return
+  pending=true
+  try{
+   const fresh=state.user?await call('mine'):local.length&&!state.demo?await call('guestOrders',{refs:local.slice(0,30).map(({id,key})=>({id,key}))}):[]
+   if(!list.isConnected)return
+   if(state.user)state.mine=fresh
+   const current=fresh.find(x=>x.id===focus)
+   if(current&&current.status!=='Diperiksa')$('#orderNews').textContent=current.status==='Disetujui'?(current.delivered?'Pembayaran berhasil. Data akun terkirim. Buka pesanan untuk melihat akses.':'Pembayaran berhasil. Admin sedang menyiapkan data akun.'):'Status pesanan · '+current.status
+   rows=focus&&current?[current,...fresh.filter(x=>x!==current)]:fresh
+   paint()
+  }catch(err){list.textContent=err.message}finally{pending=false}
+ }
+ refresh()
+ timer=setInterval(()=>{if(rows.some(x=>x.status==='Diperiksa'||x.status==='Bayar'||(x.status==='Disetujui'&&!x.delivered)))refresh()},15000)
+ $('form').onsubmit=async e=>{
+  e.preventDefault()
+  const number=e.target.elements.number.value.trim().toUpperCase(),pin=e.target.elements.pin.value.trim()
+  if(state.demo)return number==='AF-DEMO-1'&&pin==='uji'?modal('<h2>AF-DEMO-1</h2><p>Canva Pro · Rp15.000</p><em>Disetujui · contoh</em>'):alert('Gunakan nomor dan kode contoh.')
+  track(await call('lookup',{number,pin}))
+ }
+}
+async function inbox(){
+ const rows=await call('inbox')
+ modal('<h2 class="rooms">Ruang bantuan · Pelanggan</h2><button onclick="inbox()">Segarkan</button><div class="stack">'+(rows.map(r=>'<button onclick="support(this.dataset.room)" data-room="'+esc(r.id)+'">'+(r.unread?'● Baru · ':'')+'#'+esc(r.id.slice(0,8))+'<br>'+esc(r.preview)+'</button>').join('')||'<p>Belum ada chat.</p>')+'</div>')
+}
+async function support(id){
+ if(state.admin&&!id)return inbox()
+ const demo=state.demo,admin=state.admin
+ let ref=admin?{room:id}:state.user?{room:state.room}:JSON.parse(localStorage.affanRoom||'{}')
+ modal('<h2>Ruang bantuan</h2>'+(admin?'<button onclick="inbox()">← Semua chat</button>':'<small>'+(demo?'Chat belum tersambung. Kirim pesan melalui WhatsApp.':state.user?'Chat tersimpan di akunmu. Jangan kirim PIN atau sandi.':'Riwayat tersimpan untuk browser ini. Jangan kirim PIN, sandi, atau kode akses.')+'</small>')+'<div id="thread" aria-live="polite"></div><form><textarea required maxlength="700" name="message" placeholder="Tulis pesan atau nomor pesanan…"></textarea><button class="primary">'+(demo?'Lanjut ke WhatsApp ↗':'Kirim')+'</button></form><small id="delivery"></small>')
+ const pane=$('#thread'),f=$('form')
+ let last=-1,waiting=false
+ async function sync(text){
+  if(waiting)return
+  waiting=true
+  try{
+   const data=await call(text?'message':'room',{...ref,text})
+   if(state.user&&!admin){state.room=data.room;ref={room:data.room}}else if(data.secret){ref={room:data.room,secret:data.secret};localStorage.affanRoom=JSON.stringify(ref)}
+   if(!pane.isConnected)return
+   if(text)f.reset()
+   $('#delivery').textContent=data.failed?'Pesan tersimpan. Notifikasi email gagal.':'Room #'+data.room.slice(0,8)
+   if(last===data.messages.length)return
+   last=data.messages.length
+   pane.innerHTML=data.messages.map(m=>'<p class="'+((m.from==='Admin')===!!admin?'mine':'')+'"><small>'+esc(m.from)+' · '+new Date(m.time).toLocaleString('id-ID')+'</small><br>'+esc(m.text)+'</p>').join('')
+   pane.scrollTop=pane.scrollHeight
+  }finally{waiting=false}
+ }
+ f.onsubmit=e=>{
+  e.preventDefault()
+  const text=f.elements.message.value.trim()
+  if(!text)return
+  if(demo)return window.open(wa+encodeURIComponent(text),'_blank','noopener')
+  sync(text)
+ }
+ if(!demo){
+  if(ref.room)await sync()
+  if(pane.isConnected&&box.open)timer=setInterval(()=>{if(ref.room&&!document.hidden)sync().catch(()=>clearInterval(timer))},10000)
+ }
+}
+function crc16(s) {
+  let c = 0xffff;
+  for (let i = 0; i < s.length; i++) {
+    c ^= s.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+  }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+/* dynamic=false: tetap QR statis (01=11) tapi nominal diisi (tag 54).
+ * ShopeePay menolak QR dinamis (01=12) buatan sendiri dengan pesan "pesanan kedaluwarsa",
+ * karena ia mencari transaksi QR dinamis itu di servernya. */
+function qrisWithAmount(payload, amount, dynamic = false) {
+  const items = [];
+  for (let i = 0; i + 4 <= payload.length;) {
+    const tag = payload.substr(i, 2), len = parseInt(payload.substr(i + 2, 2), 10);
+    if (isNaN(len)) break;
+    items.push([tag, payload.substr(i + 4, len)]); i += 4 + len;
+  }
+  const out = [];
+  let added = false;
+  for (const [t, v] of items) {
+    if (t === '63' || t === '54') continue;
+    if (!added && +t > 54) { const a = String(Math.round(amount)); out.push('54' + String(a.length).padStart(2, '0') + a); added = true; }
+    const val = t === '01' ? (dynamic ? '12' : '11') : v;
+    out.push(t + String(val.length).padStart(2, '0') + val);
+  }
+  const body = out.join('') + '6304';
+  return body + crc16(body);
+}
+
+
+async function jpeg(file,size){
+ const pic=await createImageBitmap(file),c=document.createElement('canvas'),scale=Math.min(1,size/Math.max(pic.width,pic.height))
+ c.width=pic.width*scale;c.height=pic.height*scale;c.getContext('2d').drawImage(pic,0,0,c.width,c.height)
+ return c.toDataURL('image/jpeg',.77)
+}
+function drawQR(amount){
+ if(crc16(merchant.slice(0,-4))!==merchant.slice(-4))throw Error('QR tidak valid')
+ new QRCode($('#qr'),{text:qrisWithAmount(merchant,amount),width:600,height:600,correctLevel:QRCode.CorrectLevel.M})
+}
+function linkNote(value){
+ return value.split(/(https:\/\/[^\s<>"']+)/ig).map((part,i)=>{
+  if(i%2===0)return esc(part)
+  const url=part.replace(/[.,;!?]+$/,'')
+  try{
+   const parsed=new URL(url)
+   if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password)
+    return '<a class="invite" target="_blank" rel="noopener noreferrer" href="'+esc(parsed.href)+'">'+esc(url)+'</a>'+esc(part.slice(url.length))
+  }catch{}
+  return esc(part)
+ }).join('')
+}
+function deliveryState(o){
+ if(o.status!=='Disetujui')return ''
+ return '<div class="fulfilled '+(o.delivered?'':'pending')+'"><b>✓ Pembayaran berhasil</b><p>'+(o.delivered?'Data akun terkirim. Lihat akses dan petunjuk di bawah.':'Data akun sedang disiapkan oleh admin.')+'</p>'+(o.emailedAt?'<small>Salinan dikirim ke email pesanan pada '+new Date(o.emailedAt).toLocaleString('id-ID')+'. Periksa juga folder spam.</small>':'')+'<p>Terima kasih sudah mempercayai Affan Store untuk berlangganan aplikasi pilihanmu.</p></div>'
+}
+function deliveryPanel(o){
+ if(o.status!=='Disetujui')return ''
+ return (o.invites?.length?o.invites.map(x=>'<section class="delivery"><b>'+esc(x.title)+'</b><p>'+linkNote(x.url)+'</p></section>').join(''):o.invite?'<section class="delivery"><b>Link undanganmu</b><p>'+linkNote(o.invite)+'</p><small>Gunakan sendiri dan jangan bagikan link ini.</small></section>':'')+'<section class="delivery"><b>Keterangan akun &amp; petunjuk admin</b><p>'+(o.delivery?linkNote(o.delivery):'Belum ada catatan. Cek kembali nanti.')+'</p></section>'
+}
+function voteBox(o){
+ if(o.status!=='Disetujui')return ''
+ if(o.rating)return '<p class="score">Penilaianmu · '+o.rating+'/5</p>'
+ return '<div class="voting"><h3>Bagaimana layanan AffanStore?</h3>'+[1,2,3,4,5].map(n=>'<button data-star="'+n+'" aria-label="'+n+' bintang">★</button>').join('')+'<button class="primary" disabled>Kirim penilaian</button></div>'
+}
+async function track(ref){
+ const o=await call('status',{id:ref.id,key:ref.key})
+ const link='<a target="_blank" rel="noopener" href="'+wa+encodeURIComponent('Halo AffanStore, mohon cek pesanan '+(o.number||ref.id)+' '+o.title+' '+money(o.price))+'">Konfirmasi WhatsApp ↗</a>'
+ modal('<button onclick="historyBox()">← Pesanan saya</button><h2>Detail pesanan</h2>'+orderLines(o)+'<small>#'+esc(o.number||ref.id)+'</small><p>Kode akses pribadi · <code>'+esc(ref.key.replaceAll('-','').slice(0,16))+'</code><br>Simpan untuk cek pesanan. Jangan bagikan kode.</p><h3>'+money(o.price)+' · '+esc(o.status==='Disetujui'?'Lunas':o.status)+'</h3>'+deliveryState(o)+deliveryPanel(o)+(o.warranties?.length?warranty(o.warranties.join('\n')):'')+voteBox(o)+(o.status==='Bayar'?'<div id="qr"></div><p>Pastikan penerima affanstore dan nominal '+money(o.price)+' sesuai. Jika berbeda, jangan bayar. Selesaikan sebelum '+new Date(o.until).toLocaleTimeString('id-ID')+'.</p><form><label>Bukti pembayaran<input type="file" accept="image/*" required></label><button class="primary">Saya sudah bayar</button></form>':o.status==='Diperiksa'?'<p>Menunggu pemeriksaan mutasi oleh admin.'+(o.mailFailed?' Email gagal. Hubungi WhatsApp.':'')+'</p>':'')+link)
+ if($('.voting')){
+  const send=$('.voting .primary'),stars=[...document.querySelectorAll('[data-star]')]
+  let value
+  stars.forEach(btn=>btn.onclick=()=>{
+   value=Number(btn.dataset.star)
+   stars.forEach(x=>x.setAttribute('aria-pressed',x.dataset.star<=value))
+   send.disabled=false;send.textContent='Kirim '+value+' bintang'
+  })
+  send.onclick=async()=>{
+   send.disabled=true
+   try{
+    state.ratings=await call('rate',{id:ref.id,key:ref.key,stars:value})
+    $('.trust .score').textContent=score()
+    if(send.isConnected)send.parentElement.innerHTML='Terima kasih! Penilaianmu '+value+'/5.'
+   }finally{send.disabled=false}
+  }
+ }
+ if(o.status==='Bayar'){
+ drawQR(o.price)
+ $('form').onsubmit=async e=>{e.preventDefault();const image=await jpeg($('form input').files[0],1150);const result=await call('proof',{id:ref.id,key:ref.key,image});if(!saved().some(x=>x.id===ref.id))return track(ref);await historyBox(ref.id,result.mailFailed?'Bukti tersimpan. Notifikasi gagal, hubungi admin.':'Bukti diterima. Menunggu pemeriksaan admin.')}
+ }
+ if(['Bayar','Diperiksa','Disetujui'].includes(o.status))timer=setInterval(async()=>{
+ if(document.hidden)return
+ const t=timer,r=await call('status',{id:ref.id,key:ref.key})
+ if(timer!==t||!box.open)return
+ if(r.status!==o.status)return r.status==='Disetujui'&&saved().some(x=>x.id===ref.id)?historyBox(ref.id):track(ref)
+ if(o.status==='Disetujui'&&(r.delivery!==o.delivery||r.delivered!==o.delivered||r.emailedAt!==o.emailedAt)){o.delivery=r.delivery;track(ref)}
+ },20000)
+}
+async function logout(){await call('logout');delete sessionStorage.affan;location.reload()}
+async function change(action,data={}){await call(action,{rev:state.rev,...data});box.close();await load()}
+function categories(){
+ return [...new Set([...(state.categories||[]),...state.products.map(p=>p.category)])]
+}
+function categoriesBox(){
+ modal('<h2>Jenis akun</h2><div class="tags">'+categories().map(c=>'<span>'+esc(c)+'</span>').join('')+'</div><form><label>Nama baru<input name="category" maxlength="89" required placeholder="Contoh: Family"></label><button class="primary">Tambah kategori</button></form>')
+ $('form').onsubmit=e=>{e.preventDefault();change('category',{category:e.target.elements.category.value})}
+}
+function counterBox(){
+ modal('<h2>Kunjungan</h2><p>Dihitung sekali per sesi tab pelanggan sejak fitur aktif.</p><form><label>Jumlah kunjungan<input required type="number" min="0" max="999999999" name="count" value="'+state.visits+'"></label><label><input type="checkbox" name="hideCount" '+(state.hidden?'checked':'')+'> Sembunyikan dari katalog</label><button class="primary">Simpan</button></form>')
+ $('form').onsubmit=e=>{e.preventDefault();change('counter',{original:state.visits,count:+e.target.elements.count.value,hidden:e.target.elements.hideCount.checked})}
+}
+async function prepareIcon(file){
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Pilih gambar PNG, JPG, atau WebP.')
+ if(file.size>8*1024*1024)throw Error('Ukuran gambar melebihi 8 MB.')
+ const bitmap=await createImageBitmap(file).catch(()=>{throw Error('Gambar tidak bisa dibaca. Coba file lain.')})
+ try{
+  const canvas=document.createElement('canvas'),size=256
+  canvas.width=canvas.height=size
+  const ctx=canvas.getContext('2d'),scale=size/Math.max(bitmap.width,bitmap.height)
+  const w=bitmap.width*scale,h=bitmap.height*scale
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size)
+  ctx.imageSmoothingQuality='high'
+  ctx.drawImage(bitmap,(size-w)/2,(size-h)/2,w,h)
+  for(const quality of [.93,.85,.75,.6,.45]){
+   const uri=canvas.toDataURL('image/jpeg',quality)
+   if(uri.startsWith('data:image/jpeg;base64,/9j/')&&uri.length<80000)return uri
+  }
+  throw Error('Ikon terlalu besar. Coba gambar yang lebih sederhana.')
+ }finally{bitmap.close()}
+}
+function edit(i){
+ const p=state.products[i]||{title:'',image:'',stock:0}
+ let image=p.image
+ const field=(k,label,type='text',required=true,limit=89)=>'<label>'+label+'<input name="'+k+'" type="'+type+'" '+(required?'required ':'')+'min="0" maxlength="'+limit+'" value="'+esc(p[k]||'')+'"></label>'
+ modal('<h2>Produk</h2><form><div id="iconPanel"><b>Ikon produk</b><div id="sample" aria-live="polite"></div><input id="iconFile" type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Pilih gambar ikon"><div class="row"><button class="primary" type="button" id="pickIcon">Unggah ikon</button><button type="button" id="resetImage">Ikon otomatis</button></div><small>PNG, JPG, atau WebP hingga 8 MB. Ikon tampil setelah produk disimpan.</small><small id="iconError" role="alert"></small></div>'+field('title','Nama aplikasi')+
+ '<label>Kategori layanan<select name="group">'+groupNames().map(n=>'<option '+(n===(p.group||activeGroup)?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label><label><input type="checkbox" name="social" '+(p.followers?'checked':'')+'> Paket sosial media</label>'+
+ '<fieldset id="socialConfig"><legend>Harga per paket</legend><label>Jenis layanan<select name="unit"><option>Followers</option><option>Views</option><option>Likes</option></select></label><small>Setiap baris adalah satu pilihan. Isi harga total paket dalam rupiah. Satu paket memakai satu stok.</small><div id="tierRows"></div><button type="button" id="addTier">+ Tambah paket</button><small>Harga termurah tampil di katalog. Promo harga coret berlaku untuk harga awal tersebut.</small>'+(p.followers&&!p.followers.prices?'<p>Setelah disimpan, pembeli hanya bisa memilih paket di atas. Jumlah bebas akan dinonaktifkan.</p>':'')+'</fieldset>'+
+ '<label>Jenis akun / layanan<select required name="category"><option value="">Pilih kategori</option>'+categories().map(c=>'<option '+(c===p.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><button type="button" id="newCategory">+ Kategori baru</button>'+
+ field('duration','Durasi paket')+field('warranty','Ketentuan garansi (opsional)','text',false,200)+field('price','Harga jual / bayar (Rp)','number')+
+ '<fieldset><legend>Promo dan label</legend>'+field('normal','Harga sebelum diskon (opsional)','number',false)+field('promo','Nama promo (default Promo)','text',false,32)+field('badge','Label tambahan, misalnya Terlaris','text',false,32)+'<small>Isi harga sebelum diskon untuk menampilkan harga coret dan persentase potongan.</small></fieldset>'+
+ '<fieldset><legend>Pengiriman</legend><label><input name="auto" type="checkbox" '+(p.auto?'checked':'')+'> Kirim link otomatis saat ACC</label><div id="manualStock">'+field('stock','Stok total','number')+'</div><div id="queue"><label>Link tersisa · satu HTTPS per baris<textarea rows="6" name="links" autocomplete="off" spellcheck="false">'+esc((state.pools?.[p.id]||[]).join('\n'))+'</textarea></label><b id="totalLinks"></b><p>Link paling atas diberikan saat ACC dan keluar dari stok. Gunakan undangan sekali pakai dari penyedia. Toko tidak bisa mencabut undangan di aplikasi asal.</p></div></fieldset>'+
+ '<label>Deskripsi<textarea name="description" maxlength="800">'+esc(p.description)+'</textarea></label><button class="primary">Simpan</button></form>'+(p.id?'<button id="remove">Hapus produk</button>':''))
+ const f=$('form'),title=f.elements.namedItem('title'),file=$('[type=file]')
+ const el=f.elements
+ el.stock.value=p.stock
+ const tierRows=$('#tierRows'),addTier=$('#addTier')
+ el.unit.value=p.followers?.unit||'Followers'
+ function rowTier(qty='',amount=''){
+  const row=document.createElement('div')
+  row.className='tier'
+  row.innerHTML='<label>Jumlah<input required type="number" min="1" max="1000000" placeholder="100"></label><label>Harga (Rp)<input required type="number" min="1" max="10000000" placeholder="5000"></label><button type="button" aria-label="Hapus paket">×</button>'
+  row.querySelectorAll('input')[0].value=qty
+  row.querySelectorAll('input')[1].value=amount
+  row.querySelector('button').onclick=()=>{
+   if(tierRows.children.length===1)return alert('Sisakan satu paket.')
+   row.remove();addTier.disabled=false
+  }
+  tierRows.append(row)
+  addTier.disabled=tierRows.children.length>=12
+ }
+ addTier.onclick=()=>rowTier()
+ const cfg=p.followers
+ if(cfg)cfg.steps.forEach((qty,i)=>rowTier(qty,cfg.prices?.[i]??Math.ceil(p.price*qty/cfg.steps[0])))
+ else rowTier(100)
+ const socialMode=()=>{
+  const on=el.social.checked
+  $('#socialConfig').hidden=$('#socialConfig').disabled=!on
+  el.price.disabled=el.price.closest('label').hidden=on
+  el.duration.required=el.category.required=!on
+  el.duration.closest('label').hidden=el.category.closest('label').hidden=$('#newCategory').hidden=on
+  if(on){
+   el.auto.checked=false
+   if(!p.followers&&!p.id&&!activeGroup&&groupNames().includes('Sosial Media'))el.group.value='Sosial Media'
+  }
+  el.auto.disabled=on
+  mode()
+ }
+ el.social.onchange=socialMode
+
+ $('#newCategory').onclick=()=>{
+  const name=prompt('Nama kategori baru')?.trim()
+  if(!name||name.length>89)return
+  el.category.add(new Option(name,name,true,true))
+ }
+ const rows=()=>el.links.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+ const mode=()=>{
+  $('#manualStock').hidden=el.auto.checked;el.stock.disabled=el.auto.checked
+  $('#queue').hidden=!el.auto.checked;$('#totalLinks').textContent=rows().length+' link dalam stok'
+ }
+ el.auto.onchange=el.links.oninput=mode;socialMode()
+ const preview=()=>{
+  const key=appKey(title.value)
+  $('#pickIcon').textContent=image?'Ganti ikon':'Unggah ikon'
+  const tip=image?'Ikon pilihanmu. Pilih Ikon otomatis untuk kembali ke logo aplikasi.':!key?'Ikon belum dikenali. Unggah gambar khusus atau gunakan inisial.':artwork[key]?'Ikon Google Play · '+key:'Ikon bawaan · '+key
+  $('#sample').innerHTML=icon({title:title.value,image})+'<small>'+esc(tip)+'</small>'
+  const img=$('#sample img')
+  if(img)img.addEventListener('error',()=>{if($('#sample small')?.textContent===tip)$('#sample small').textContent='Gambar gagal dimuat. Unggah gambar khusus.'})
+ }
+ preview()
+ title.oninput=preview
+ const pick=$('#pickIcon'),reset=$('#resetImage'),saveButton=f.querySelector('button:not([type])'),error=$('#iconError')
+ pick.onclick=()=>file.click()
+ file.onchange=async()=>{
+  const selected=file.files[0]
+  if(!selected)return
+  pick.disabled=reset.disabled=saveButton.disabled=true
+  pick.textContent='Memproses…';error.textContent=''
+  try{image=await prepareIcon(selected)}
+  catch(err){error.textContent=err.message}
+  finally{
+   file.value=''
+   pick.disabled=reset.disabled=saveButton.disabled=false
+   if(f.isConnected)preview()
+  }
+ }
+ reset.onclick=()=>{file.value='';error.textContent='';image='';preview()}
+ if(p.id)$('#remove').onclick=()=>confirm('Hapus produk?')&&change('remove',{pid:p.id})
+ f.onsubmit=e=>{e.preventDefault();if(saveButton.disabled)return;const d=Object.fromEntries(new FormData(f));const auto=el.auto.checked,links=auto?rows():[]
+ if(p.auto&&!auto&&!confirm('Hapus antrean link tersisa dan gunakan stok manual?'))return
+ if(new Set(links).size!==links.length)return alert('Hapus link duplikat.')
+ let followers=null
+ if(el.social.checked){
+  const pairs=Array.from(tierRows.children,row=>Array.from(row.querySelectorAll('input'),x=>Number(x.value))).sort((a,b)=>a[0]-b[0])
+  const steps=pairs.map(x=>x[0]),prices=pairs.map(x=>x[1])
+  if(new Set(steps).size!==steps.length)return alert('Jumlah paket tidak boleh sama.')
+  followers={steps,prices,unit:el.unit.value,custom:false,max:steps[steps.length-1]}
+  d.category=el.unit.value;d.duration=steps.length+' pilihan paket';d.price=Math.min(...prices)
+ }
+ activeGroup=''
+ change('edit',{...d,followers,pid:p.id,image,price:+d.price,normal:+d.normal,stock:+d.stock,auto,links})}
+}
+function mailControl(o,i){
+ if(o.status!=='Disetujui')return ''
+ if(!o.email)return '<small class="emailState">Kontak WhatsApp saja. Tidak ada alamat email untuk salinan.</small>'
+ if(!o.delivered)return '<small class="emailState">Lengkapi data akun untuk mengirim email.</small>'
+ return (o.emailedAt?'<small class="emailState">Email dikirim · '+new Date(o.emailedAt).toLocaleString('id-ID')+'</small>':'')+'<button onclick="sendOrderEmail('+i+')">'+(o.emailedAt?'Kirim ulang ke email':'Kirim ke email')+'</button>'
+}
+async function sendOrderEmail(i){
+ const o=state.orders[i]
+ if(!confirm('Kirim rincian pesanan '+(o.number||o.id)+', data akun, dan link undangan ke '+o.email+'? Periksa penerima dan isi catatan. Detail pengirim dapat menampilkan alamat Gmail toko.'))return
+ await call('emailOrder',{id:o.id,to:o.email,previous:o.emailedAt||0,expected:o.delivery||''})
+ alert('Salinan pesanan telah dikirim ke '+o.email+'.')
+ await load()
+ if(state.admin)ordersBox()
+}
+async function sourceBook(){
+ if(!state.admin)return
+ modal('<div id="privateNotes"><h2>Catatan pemasok</h2><p>Memuat catatan pribadi…</p></div>')
+ const pane=$('#privateNotes')
+ const active=()=>pane.isConnected&&box.open&&state.admin
+ let notes,query=''
+ const head='<span class="brand">PRIBADI · HANYA PEMILIK</span>'
+ async function changeNote(action,data){
+  if(!active())return
+  try{notes=await call(action,data);if(active()){query='';listNotes()}}
+  catch(error){if(active())alert(error.message)}
+ }
+ function listNotes(){
+  pane.innerHTML=head+'<h2>Catatan pemasok</h2><small>Simpan tempat membeli paket. Informasi ini tidak ikut dikirim ke pembeli.</small><div class="row"><button class="primary" id="addSource">+ Tambah catatan</button></div><input type="search" id="sourceSearch" aria-label="Cari catatan" placeholder="Cari aplikasi, channel, atau catatan"><div id="sourceList"></div>'
+  const search=$('#sourceSearch'),list=$('#sourceList')
+  search.value=query
+  search.oninput=()=>{
+   query=search.value
+   list.innerHTML=notes.map((n,i)=>{
+    if(![n.app,n.source,n.url,n.memo].join(' ').toLowerCase().includes(query.trim().toLowerCase()))return ''
+    return '<div class="sourceCard"><small>'+esc(n.source)+'</small><h3>'+esc(n.app)+'</h3>'+(n.cost!==null?'<span class="sourcePrice">Modal '+money(n.cost)+'</span>':'')+(n.memo?'<p>'+esc(n.memo)+'</p>':'')+'<div class="row">'+(n.url?'<a class="primary" href="'+esc(n.url)+'" target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>':'')+'<button data-edit="'+i+'">Edit</button><button class="danger" data-drop="'+i+'">Hapus</button></div><small>Diperbarui '+new Date(n.updated).toLocaleDateString('id-ID')+'</small></div>'
+   }).join('')||'<p>'+(notes.length?'Tidak ditemukan.':'Belum ada catatan. Tambahkan sumber pembelian pertamamu.')+'</p>'
+  }
+  list.onclick=e=>{
+   const d=e.target.dataset
+   if(d.edit!==undefined)return editNote(notes[d.edit])
+   if(d.drop!==undefined){
+    const n=notes[d.drop]
+    if(confirm('Hapus catatan '+n.app+' dari '+n.source+'?'))changeNote('deleteSource',{id:n.id,version:n.version})
+   }
+  }
+  $('#addSource').onclick=()=>editNote({})
+  search.oninput()
+  box.scrollTop=0
+ }
+ function editNote(n){
+  pane.innerHTML=head+'<h2>'+(n.id?'Edit catatan':'Tambah catatan')+'</h2><form autocomplete="off"><label>Aplikasi atau paket<input name="app" list="appOptions" maxlength="100" required placeholder="CapCut Pro · Private · 1 bulan"></label><datalist id="appOptions">'+state.products.map(p=>'<option value="'+esc([p.title,p.category,p.duration].join(' · '))+'"></option>').join('')+'</datalist><label>Nama toko atau channel<input name="source" required maxlength="120" placeholder="Nama pemasok"></label><label>Tautan pembelian (opsional)<input name="url" type="url" maxlength="600" placeholder="https://…"></label><label>Harga modal (Rp, opsional)<input name="cost" type="number" min="0" max="1000000000" step="1" placeholder="15000"></label><label>Catatan pribadi<textarea name="memo" rows="4" maxlength="2000" placeholder="Cara pesan, masa aktif, ketentuan garansi…"></textarea></label><small>Jangan simpan kata sandi atau OTP di sini.</small><button class="primary">Simpan catatan</button><button type="button">Kembali</button></form>'
+  const f=pane.querySelector('form')
+  for(const key of ['app','source','url','cost','memo'])f.elements.namedItem(key).value=n[key]??''
+  f.querySelector('button[type=button]').onclick=listNotes
+  f.onsubmit=e=>{
+   e.preventDefault()
+   const d=Object.fromEntries(new FormData(f))
+   changeNote('saveSource',{...d,id:n.id,version:n.version,cost:d.cost===''?null:Number(d.cost)})
+  }
+  box.scrollTop=0
+ }
+ try{notes=await call('sources');if(active())listNotes()}
+ catch(error){if(active())pane.textContent=error.message}
+}
+function ordersBox(){
+ modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor, nama, atau jenis akun">'+state.orders.map((o,i)=>'<div class="entry"><hr>'+orderLines(o)+'<b>Total · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,o.email||o.phone,o.note||"",o.rating?'★ '+o.rating+'/5':'',o.invite?'Link sudah dikirim':state.products.some(p=>p.auto&&(o.lines||[o]).some(x=>x.pid===p.id))&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status==='Disetujui'?(o.delivered?'Pembayaran berhasil · Data akun terkirim':'Pembayaran berhasil · Data akun diproses'):o.status].join('\n'))+'</p><div class="row">'+mailControl(o,i)+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
+ $('#findOrder').oninput=e=>document.querySelectorAll('.entry').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()))
+}
+function writeNote(i){
+ const o=state.orders[i],published=o.status==='Disetujui'
+ modal('<h2>Keterangan akun</h2><b>'+esc(o.number||o.id)+'</b>'+orderLines(o)+'<p>'+esc(o.name)+' · '+esc(o.email||o.phone)+'</p><form><label>Jenis akun, masa aktif dan cara mengakses layanan<textarea rows="6" name="delivery" maxlength="2000" placeholder="Tulis petunjuk aktivasi atau link undangan. Hindari kata sandi pribadi.">'+esc(o.delivery)+'</textarea></label><small>'+(published?'Perubahan langsung terlihat saat pembeli membuka pesanan.':'Pesan hanya terlihat oleh pembeli setelah ACC.')+' Jangan kirim sandi atau OTP.</small><p><label><input type="checkbox" name="ready" '+(o.deliveryReady!==false?'checked':'')+'> Data semua akun sudah lengkap. Tandai terkirim setelah pembayaran disetujui.</label></p><section class="delivery"><b>Pratinjau</b><p id="messagePreview"></p></section><button class="primary">'+(published?'Simpan untuk pembeli':'Simpan draf')+'</button><button type="button" onclick="ordersBox()">Kembali</button></form>')
+ const form=$('form'),field=form.elements.delivery
+ field.oninput=()=>$('#messagePreview').innerHTML=linkNote(field.value)
+ field.oninput()
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(!field.value.trim()&&o.delivery&&!confirm('Hapus catatan ini?'))return
+  await call('delivery',{id:o.id,delivery:field.value,ready:form.elements.ready.checked,previous:o.delivery||'',expected:o.status})
+  await load()
+  if(state.admin)ordersBox()
+ }
+}
+function decide(i,accept){const auto=state.products.some(p=>p.auto&&(state.orders[i].lines||[state.orders[i]]).some(x=>x.pid===p.id));if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?'+(auto?' Link diberikan untuk tiap item otomatis.':''):'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
+load().catch(e=>$('#note').textContent='Gagal memuat toko. '+e.message)
+</script></html>

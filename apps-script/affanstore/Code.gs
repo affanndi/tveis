@@ -198,6 +198,14 @@ function route(b){
    check(product&&product.stock-held(product)>=ids.filter(x=>x===pid).length,'Stok berubah. Muat ulang toko.')
    if(product.followers){
     const pick=(b.picks||[])[index],cfg=product.followers
+    if(cfg.prices){
+     const idx=cfg.steps.indexOf(pick?.qty)
+     check(idx>=0&&pick.unit===cfg.unit,'Paket berubah. Silakan pilih ulang.')
+     const profile=cfg.unit==='Followers'
+     check(typeof pick.target==='string'&&(profile?/^@?[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(pick.target):/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,63}\/[^\s<>"'\\]{1,400}$/i.test(pick.target)),profile?'Periksa username tujuan.':'Masukkan link HTTPS postingan atau video.')
+     const target=profile?'@'+pick.target.replace(/^@/,''):pick.target
+     return {pid,category:cfg.unit,warranty:product.warranty||'',title:product.title+' · '+pick.qty+' '+cfg.unit+' · '+target,price:cfg.prices[idx]}
+    }
     check(pick&&Number.isInteger(pick.qty)&&pick.qty>=cfg.steps[0]&&pick.qty<=cfg.max&&(cfg.custom||cfg.steps.includes(pick.qty)),'Periksa jumlah followers.')
     check(typeof pick.target==='string'&&/^@?[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(pick.target),'Masukkan username tujuan tanpa tautan.')
     const handle='@'+pick.target.replace(/^@/,'')
@@ -325,9 +333,15 @@ function route(b){
    check(db.groups.includes(group),'Kategori layanan tidak tersedia.')
    let followers=null
    if(b.followers){
-    const {steps,custom,max}=b.followers
-    check(!auto&&Array.isArray(steps)&&steps.length&&steps.length<=12&&steps.every((v,i)=>Number.isInteger(v)&&v>0&&(!i||v>steps[i-1]))&&typeof custom==='boolean'&&Number.isInteger(max)&&max>=steps[steps.length-1]&&max<=1000000&&Math.ceil(price*max/steps[0])<=10000000,'Periksa paket followers, batas jumlah dan harga maksimal Rp10 juta.')
-    followers={steps,custom,max}
+    const {steps,custom,max,prices,unit}=b.followers
+    check(!auto&&Array.isArray(steps)&&steps.length&&steps.length<=12&&steps.every((v,i)=>Number.isInteger(v)&&v>0&&(!i||v>steps[i-1]))&&typeof custom==='boolean'&&Number.isInteger(max)&&max>=steps[steps.length-1]&&max<=1000000&&(prices||Math.ceil(price*max/steps[0])<=10000000),'Periksa paket sosial media, batas jumlah dan harga maksimal Rp10 juta.')
+    if(prices){
+     check(['Followers','Views','Likes'].includes(unit)&&category===unit&&!custom&&max===steps[steps.length-1]&&Array.isArray(prices)&&prices.length===steps.length&&prices.every(v=>Number.isInteger(v)&&v>0&&v<=10000000)&&price===Math.min(...prices),'Periksa harga setiap paket.')
+     followers={steps,prices,unit,custom:false,max}
+    }else{
+     check(!p?.followers?.prices,'Segarkan dashboard sebelum mengedit paket.')
+     followers={steps,custom,max}
+    }
    }
    if(p&&held(p))check(!!p.followers===!!followers,'Selesaikan pesanan aktif sebelum berganti jenis produk.')
    const item={id:p?p.id:uid(),group,followers,warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}

@@ -208,3 +208,19 @@ const socialOrder=purchase(101,'demo',2525)
 assert(socialOrder.title.includes('101 followers · @demo'))
 assert.equal(api(buyer,'list').products.find(p=>p.id===soc.id).available,4)
 console.log('Category ownership, rename, order target, pricing and limits passed')
+const tier={...social,group:'Media',price:3500,followers:{steps:[100,1000],prices:[3500,21000],custom:false,max:1000,unit:'Followers'}}
+assert.throws(()=>manage('edit',{...tier,price:1}))
+assert.throws(()=>manage('edit',{...tier,followers:{...tier.followers,prices:[3500]}}))
+for(const unit of ['Followers','Views','Likes']){
+ manage('edit',{...tier,title:'IG '+unit,category:unit,followers:{...tier.followers,unit}})
+ const pid=api(buyer,'list').products.find(p=>p.title==='IG '+unit).id
+ const target=unit==='Followers'?'@test':'https://example.org/video/1'
+ const orderTier=(qty,price,value=target)=>api(buyer,'order',{pid,price,name:'test',email:unit+'@example.org',picks:[{qty,target:value,unit}]})
+ assert.throws(()=>orderTier(500,17500))
+ assert.throws(()=>orderTier(1000,3500))
+ assert.throws(()=>orderTier(1000,21000,''))
+ const result=orderTier(1000,21000)
+ assert.equal(result.price,21000)
+ assert(result.title.includes('1000 '+unit+' · '+target))
+}
+console.log('Independent tier prices and targets passed')

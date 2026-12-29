@@ -27,6 +27,43 @@ function doPost(e){
 }
 function route(b){
  const props=PropertiesService.getScriptProperties(),cache=CacheService.getScriptCache(),a=b.action,now=Date.now()
+ const googleClient=props.getProperty('GOOGLE_CLIENT_ID'),googleSecret=props.getProperty('GOOGLE_CLIENT_SECRET')
+ if(a==='googleStart'){
+  check(googleClient&&googleSecret,'Login Google belum diaktifkan oleh pemilik toko.')
+  // Browser-generated PKCE challenge plus server nonce and single-use state.
+  check(typeof b.challenge==='string'&&/^[A-Za-z0-9_-]{43}$/.test(b.challenge),'Permintaan Google tidak valid.')
+  const state=uid()+uid()
+  cache.put('google:'+state,JSON.stringify({challenge:b.challenge,until:now+600000}),600)
+  const params={client_id:googleClient,redirect_uri:site,response_type:'code',scope:'openid email profile',state,code_challenge:b.challenge,code_challenge_method:'S256',prompt:'select_account'}
+  return {state,url:'https://accounts.google.com/o/oauth2/v2/auth?'+Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')}
+ }
+ if(a==='googleFinish'){
+  check(googleClient&&googleSecret,'Login Google belum diaktifkan.')
+  check(typeof b.state==='string'&&b.state.length===72&&typeof b.verifier==='string'&&/^[A-Za-z0-9_-]{43,128}$/.test(b.verifier)&&typeof b.code==='string'&&b.code.length<4096,'Permintaan Google tidak valid.')
+  const pending=JSON.parse(cache.get('google:'+b.state)||'null')
+  const challenge=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b.verifier)).replace(/=+$/,'')
+  check(pending&&pending.until>now&&pending.challenge===challenge,'Sesi Google kedaluwarsa. Silakan ulangi.')
+  cache.remove('google:'+b.state)
+  const exchange=UrlFetchApp.fetch('https://oauth2.googleapis.com/token',{method:'post',payload:{code:b.code,client_id:googleClient,client_secret:googleSecret,redirect_uri:site,grant_type:'authorization_code',code_verifier:b.verifier},muteHttpExceptions:true,followRedirects:false})
+  check(exchange.getResponseCode()===200,'Google menolak login. Periksa konfigurasi atau ulangi.')
+  const {access_token}=JSON.parse(exchange.getContentText())
+  check(typeof access_token==='string'&&access_token.length<4096,'Google tidak mengembalikan token.')
+  const response=UrlFetchApp.fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token},muteHttpExceptions:true,followRedirects:false})
+  check(response.getResponseCode()===200,'Profil Google tidak tersedia.')
+  const profile=JSON.parse(response.getContentText()),email=String(profile.email||'').toLowerCase()
+  check(profile.email_verified===true&&validContactEmail(email)&&typeof profile.sub==='string'&&profile.sub.length<=128,'Email Google belum terverifikasi.')
+  const key='acct:'+email
+  let account=JSON.parse(props.getProperty(key)||'null')
+  const authoritative=email.endsWith('@gmail.com')||(typeof profile.hd==='string'&&email.endsWith('@'+profile.hd.toLowerCase()))
+  check(account?.googleSub===profile.sub||authoritative,'Gunakan login email untuk alamat non-Gmail yang tidak terhubung.')
+  check(!account?.googleSub||account.googleSub===profile.sub,'Akun Google berbeda dari akun terhubung.')
+  if(!account)account={uid:email===owner?'gh-320687968':uid(),login:String(profile.name||email.split('@')[0]).slice(0,50),email,version:uid()}
+  account.googleSub=profile.sub
+  props.setProperty(key,JSON.stringify(account))
+  const token=uid()+uid()
+  cache.put('email:'+token,JSON.stringify({email,version:account.version}),3600)
+  return token
+ }
  if(['register','reset','activate','login'].includes(a)){
   const email=String(b.email||'').trim().toLowerCase()
   check(email.length<=200&&/^[a-z0-9_+.-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email),'Email tidak valid.')
@@ -63,7 +100,7 @@ function route(b){
    }
    const login=account?account.login:String(b.name||'').trim()
    check(login&&login.length<=50,'Isi nama maksimal 50 karakter.')
-   props.setProperty(key,JSON.stringify({uid:account?account.uid:email===owner?'gh-320687968':uid(),login,email,hash,version:uid()}))
+   props.setProperty(key,JSON.stringify({...account,uid:account?account.uid:email===owner?'gh-320687968':uid(),login,email,hash,version:uid()}))
    cache.remove(pin);cache.remove(fail)
    return true
   }
@@ -83,6 +120,13 @@ function route(b){
  const user=record&&session.version===record.version?{uid:record.uid,email:record.email,login:record.login}:null
  const admin=!!user&&user.email===owner
  const accountId=user?user.uid:null
+ if(a==='googleConfig'){
+  check(admin)
+  check(typeof b.client==='string'&&/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(b.client)&&b.client.length<=200&&typeof b.secret==='string'&&b.secret.length>=10&&b.secret.length<=200,'Periksa OAuth Client ID dan Client Secret.')
+  props.setProperty('GOOGLE_CLIENT_SECRET',b.secret)
+  props.setProperty('GOOGLE_CLIENT_ID',b.client)
+  return true
+ }
  if(a==='logout'){if(session)cache.remove('email:'+b.token);return true}
  if(b.token&&!admin&&!user&&a!=='list')check(false,'Sesi habis. Silakan masuk lagi.')
  if(['sources','saveSource','deleteSource'].includes(a)){
@@ -120,6 +164,23 @@ function route(b){
  const save=()=>{db.rev++;file.setContent(JSON.stringify(db))}
  db.rooms=db.rooms||[]
  db.carts=db.carts||{}
+ db.resellers=db.resellers||[]
+ const membership=db.resellers.find(r=>r.uid===accountId)
+ const reseller=!!accountId&&membership?.status==='approved'
+ if(a==='resellerApply'){
+  check(user&&!admin,'Masuk dengan akun pelanggan.')
+  check(!membership||membership.status==='rejected','Permohonan sudah ada.')
+  const entry={uid:accountId,email:user.email,name:user.login,status:'pending',time:now,version:uid()}
+  if(membership)Object.assign(membership,entry);else db.resellers.push(entry)
+  save();return 'pending'
+ }
+ if(a==='resellerDecide'){
+  check(admin)
+  const r=db.resellers.find(x=>x.uid===b.uid)
+  check(r&&r.version===b.version&&['approved','rejected'].includes(b.status),'Permohonan berubah. Segarkan dashboard.')
+  r.status=b.status;r.version=uid();r.updated=now
+  save();return true
+ }
  const cart=accountId?db.carts[accountId]||[]:[]
  const summary=o=>({delivered:complete(o),emailedAt:o.emailedAt||0,id:o.id,key:o.key,title:o.title,price:o.price,number:o.number,time:o.time,rating:o.rating||0,
   lines:(o.lines||[]).map(x=>({title:x.title,price:x.price,pid:x.pid,category:x.category||''})),
@@ -176,12 +237,27 @@ function route(b){
  }
  db.groups=db.groups||['Aplikasi Premium','Sosial Media','Layanan Lainnya']
  for(const item of db.products)if(!item.group)item.group=db.groups[0]
- const products=db.products.map(p=>({...p,available:p.stock-held(p)}))
+ const soldCounts={}
+ for(const order of db.orders)if(order.status==='Disetujui')for(const line of items(order))soldCounts[line.pid]=(soldCounts[line.pid]||0)+1
+ const products=db.products.map(p=>{
+  const {resellerPrice=0,resellerPrices=[],...visible}=p
+  const out={...visible,available:p.stock-held(p),sold:soldCounts[p.id]||0}
+  if(admin){out.resellerPrice=resellerPrice;out.resellerPrices=resellerPrices}
+  if(reseller){
+   if(p.followers?.prices){
+    const prices=p.followers.prices.map((v,i)=>resellerPrices[i]||v)
+    if(prices.some((v,i)=>v!==p.followers.prices[i])){
+     out.retailPrice=p.price;out.resellerActive=true;out.retailTiers=p.followers.prices;out.followers={...p.followers,prices};out.price=Math.min(...prices)
+    }
+   }else if(resellerPrice){out.retailPrice=p.price;out.resellerActive=true;out.price=resellerPrice}
+  }
+  return out
+ })
  const ratings=()=>{
   const votes=db.orders.filter(x=>x.status==='Disetujui'&&x.rating)
   return {count:votes.length,average:votes.length?votes.reduce((sum,x)=>sum+x.rating,0)/votes.length:0}
  }
- if(a==='list')return {banner:db.banner||null,announcement:db.announcement||null,groups:db.groups,ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
+ if(a==='list')return {googleEnabled:!!(googleClient&&googleSecret),resellerStatus:membership?.status||'',resellers:admin?db.resellers:undefined,banner:db.banner||null,announcement:db.announcement||null,groups:db.groups,ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')
@@ -204,15 +280,15 @@ function route(b){
      const profile=cfg.unit==='Followers'
      check(typeof pick.target==='string'&&(profile?/^@?[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(pick.target):/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,63}\/[^\s<>"'\\]{1,400}$/i.test(pick.target)),profile?'Periksa username tujuan.':'Masukkan link HTTPS postingan atau video.')
      const target=profile?'@'+pick.target.replace(/^@/,''):pick.target
-     return {pid,category:cfg.unit,warranty:product.warranty||'',title:product.title+' · '+pick.qty+' '+cfg.unit+' · '+target,price:cfg.prices[idx]}
+     return {pid,category:cfg.unit,warranty:product.warranty||'',title:product.title+' · '+pick.qty+' '+cfg.unit+' · '+target,price:reseller&&(product.resellerPrices||[])[idx]||cfg.prices[idx]}
     }
     check(pick&&Number.isInteger(pick.qty)&&pick.qty>=cfg.steps[0]&&pick.qty<=cfg.max&&(cfg.custom||cfg.steps.includes(pick.qty)),'Periksa jumlah followers.')
     check(typeof pick.target==='string'&&/^@?[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(pick.target),'Masukkan username tujuan tanpa tautan.')
     const handle='@'+pick.target.replace(/^@/,'')
-    return {pid,category:product.category,warranty:product.warranty||'',title:product.title+' · '+pick.qty+' followers · '+handle,price:Math.ceil(product.price*pick.qty/cfg.steps[0])}
+    return {pid,category:product.category,warranty:product.warranty||'',title:product.title+' · '+pick.qty+' followers · '+handle,price:Math.ceil((reseller&&product.resellerPrice||product.price)*pick.qty/cfg.steps[0])}
    }
    check(!b.picks?.[index],'Produk berubah. Segarkan halaman.')
-   return {pid,category:product.category,warranty:product.warranty||"",title:product.title+' · '+product.duration,price:product.price}
+   return {pid,category:product.category,warranty:product.warranty||"",title:product.title+' · '+product.duration,price:reseller&&product.resellerPrice||product.price}
   })
   const total=lines.reduce((sum,x)=>sum+x.price,0)
   check(total===b.price&&total<=10000000,'Periksa harga atau batas pembayaran Rp10 juta.')
@@ -221,7 +297,7 @@ function route(b){
     ((/^628\d{7,12}$/.test(phone)&&(!email||validContactEmail(email)))||(!phone&&validContactEmail(email))),'Periksa data pembeli.')
   check(!db.orders.some(x=>((phone&&x.phone===phone)||(email&&(x.email||'').toLowerCase()===email.toLowerCase()))&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
   check(db.orders.filter(x=>x.time>now-60000).length<15,'Silakan coba lagi nanti.')
-  const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),accountId,lines,pid:lines[0].pid,title:lines.map(x=>x.title).join(' + '),price:total,name:b.name,email,phone,note,status:'Bayar',time:now,until:now+900000}
+  const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),accountId,reseller,lines,pid:lines[0].pid,title:lines.map(x=>x.title).join(' + '),price:total,name:b.name,email:email||(user&&validContactEmail(user.email)?user.email:''),phone,note,status:'Bayar',time:now,until:now+900000}
   if(user&&b.ids)db.carts[accountId]=[]
   db.orders.unshift(item);save();return item
  }
@@ -285,13 +361,15 @@ function route(b){
    throw Error('Google gagal memproses email. Periksa alamat tujuan lalu coba lagi.')
   }
   o.emailedAt=now
+  save();return {emailedAt:now,to:o.email}
  }else if(a==='delivery'){
   check(o&&['Diperiksa','Disetujui'].includes(o.status),'Status pesanan berubah.')
   check(typeof b.delivery==='string'&&b.delivery.length<=2000,'Maksimal 2000 karakter.')
   check((o.delivery||'')===b.previous&&o.status===b.expected,'Pesanan berubah. Segarkan dashboard.')
-  o.delivery=b.delivery.trim()
-  o.deliveryReady=!!o.delivery&&b.ready!==false
-  o.emailedAt=0
+  const next=b.delivery.trim(),ready=!!next&&b.ready!==false
+  if(next!==(o.delivery||'')||ready!==(o.deliveryReady!==false&&!!o.delivery))o.emailedAt=0
+  o.delivery=next;o.deliveryReady=ready
+  save();return {emailedAt:o.emailedAt||0}
  }else if(a==='decide'){
   check(o&&o.status==='Diperiksa','Pesanan sudah diproses')
   if(b.accept===true){
@@ -374,7 +452,15 @@ function route(b){
     }
    }
    if(p&&held(p))check(!!p.followers===!!followers,'Selesaikan pesanan aktif sebelum berganti jenis produk.')
-   const item={id:p?p.id:uid(),group,followers,warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
+   let resellerPrice=0,resellerPrices=[]
+   if(followers?.prices){
+    resellerPrices=b.resellerPrices===undefined?(p?.resellerPrices||[]):b.resellerPrices
+    check(Array.isArray(resellerPrices)&&(resellerPrices.length===0||resellerPrices.length===followers.prices.length)&&resellerPrices.every((v,i)=>Number.isInteger(v)&&v>=0&&v<followers.prices[i]),'Harga reseller tiap paket harus di bawah harga jual.')
+   }else{
+    resellerPrice=b.resellerPrice===undefined?(p?.resellerPrice||0):b.resellerPrice
+    check(Number.isInteger(resellerPrice)&&resellerPrice>=0&&resellerPrice<price,'Harga reseller harus di bawah harga jual.')
+   }
+   const item={id:p?p.id:uid(),resellerPrice,resellerPrices,group,followers,warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
    if(auto)db.pools[item.id]=links
    else delete db.pools[item.id]
    if(p)Object.assign(p,item);else db.products.push(item)

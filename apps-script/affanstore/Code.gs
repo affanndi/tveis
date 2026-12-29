@@ -191,7 +191,7 @@ function route(b){
   return b.refs.map(ref=>db.orders.find(o=>!o.accountId&&o.id===ref.id&&o.key===ref.key)).filter(Boolean).map(summary)
  }
  if(a==='cart'){
-  check(user&&Array.isArray(b.ids)&&b.ids.length<=30&&b.ids.every(pid=>db.products.some(x=>x.id===pid)),'Keranjang tidak valid.')
+  check(user&&Array.isArray(b.ids)&&b.ids.length<=30&&b.ids.every(pid=>db.products.some(x=>x.id===pid&&!x.external)),'Keranjang tidak valid.')
   check(JSON.stringify(b.before)===JSON.stringify(cart),'Keranjang berubah. Muat ulang halaman.')
   db.carts[accountId]=b.ids
   file.setContent(JSON.stringify(db));return b.ids
@@ -269,8 +269,12 @@ function route(b){
   const ids=b.ids||[b.pid]
   check(db.open&&Array.isArray(ids)&&ids.length&&ids.length<=30,'Keranjang kosong atau toko tutup.')
   if(b.ids&&user)check(JSON.stringify(ids)===JSON.stringify(cart),'Keranjang berubah. Segarkan halaman.')
+  let needEmail=false,needPhone=false
   const lines=ids.map((pid,index)=>{
    const product=db.products.find(x=>x.id===pid)
+   check(product&&!product.external,'Produk tautan tidak dapat dibeli melalui kasir.')
+   if(product.contact==='email'||product.contact==='both')needEmail=true
+   if(product.contact==='phone'||product.contact==='both')needPhone=true
    check(product&&product.stock-held(product)>=ids.filter(x=>x===pid).length,'Stok berubah. Muat ulang toko.')
    if(product.followers){
     const pick=(b.picks||[])[index],cfg=product.followers
@@ -295,9 +299,11 @@ function route(b){
   const {email='',phone='',note=''}=b
   check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&typeof note==='string'&&note.length<=300&&typeof email==='string'&&typeof phone==='string'&&
     ((/^628\d{7,12}$/.test(phone)&&(!email||validContactEmail(email)))||(!phone&&validContactEmail(email))),'Periksa data pembeli.')
+  check(!needEmail||validContactEmail(email),'Isi alamat email untuk produk ini.')
+  check(!needPhone||phone,'Isi nomor WhatsApp untuk produk ini.')
   check(!db.orders.some(x=>((phone&&x.phone===phone)||(email&&(x.email||'').toLowerCase()===email.toLowerCase()))&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
   check(db.orders.filter(x=>x.time>now-60000).length<15,'Silakan coba lagi nanti.')
-  const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),accountId,reseller,lines,pid:lines[0].pid,title:lines.map(x=>x.title).join(' + '),price:total,name:b.name,email:email||(user&&validContactEmail(user.email)?user.email:''),phone,note,status:'Bayar',time:now,until:now+900000}
+  const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),accountId,reseller,lines,pid:lines[0].pid,title:lines.map(x=>x.title).join(' + '),price:total,name:b.name,email:email||(!needPhone&&user&&validContactEmail(user.email)?user.email:''),phone,note,status:'Bayar',time:now,until:now+900000}
   if(user&&b.ids)db.carts[accountId]=[]
   db.orders.unshift(item);save();return item
  }
@@ -341,7 +347,9 @@ function route(b){
  if(a==='announce'){
   check((db.announcement?.id||'')===b.previous,'Pengumuman berubah. Segarkan dashboard.')
   check(typeof b.text==='string'&&b.text.length<=420,'Maksimal 420 karakter.')
-  db.announcement=b.text.trim()?{id:uid(),text:b.text.trim(),time:now}:null
+  const heading=b.heading===undefined?'':b.heading
+  check(typeof heading==='string'&&heading.length<=70,'Judul pengumuman maksimal 70 karakter.')
+  db.announcement=b.text.trim()?{id:uid(),heading:heading.trim(),text:b.text.trim(),time:now}:null
   save()
   return true
  }
@@ -418,6 +426,21 @@ function route(b){
   else if(a==='remove'){check(p&&!held(p),'Ada pesanan aktif');delete db.pools[p.id];db.products.splice(db.products.indexOf(p),1)}
   else if(a==='edit'){
    const {title,category,description,duration,price,image,normal=0,promo='',badge='',auto=false,links=[]}=b
+   check(!b.pid||p,'Produk sudah dihapus. Segarkan dashboard.')
+   if(b.external){
+    const {label,url}=b.external,group=b.group||db.groups[0]
+    check(!p||(!held(p)&&!db.pools[p.id]?.length),'Selesaikan pesanan dan kosongkan stok undangan dahulu.')
+    check(typeof title==='string'&&title.trim()&&title.length<90&&typeof description==='string'&&description.length<=800&&db.groups.includes(group),'Periksa nama, kategori, dan deskripsi.')
+    check(typeof label==='string'&&label.trim()&&label.length<=36,'Isi teks tombol maksimal 36 karakter.')
+    check(typeof url==='string'&&url.length<=2048&&/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?:[/?#][^\s<>"'\\]*)?$/i.test(url),'Gunakan tautan HTTPS lengkap.')
+    check(image===''||(typeof image==='string'&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image)&&image.length<80000),'Gambar tidak valid.')
+    const entry={id:p?p.id:uid(),title:title.trim(),image,description,group,category:'Tautan',duration:'',price:0,stock:0,external:{url,label:label.trim()}}
+    if(p)db.products[db.products.indexOf(p)]=entry
+    else db.products.push(entry)
+    save();return true
+   }
+   const contact=b.contact??p?.contact??'either'
+   check(['email','phone','both','either'].includes(contact),'Pilih kontak pembeli.')
    check(typeof auto==='boolean'&&Array.isArray(links)&&links.length<=1000,'Maksimal 1000 link.')
    check(Number.isInteger(normal)&&(normal===0||(normal>price&&normal<=100000000)),'Harga awal harus lebih tinggi dari harga jual.')
    check([promo,badge].every(x=>typeof x==='string'&&x.length<=32),'Label terlalu panjang.')
@@ -460,7 +483,7 @@ function route(b){
     resellerPrice=b.resellerPrice===undefined?(p?.resellerPrice||0):b.resellerPrice
     check(Number.isInteger(resellerPrice)&&resellerPrice>=0&&resellerPrice<price,'Harga reseller harus di bawah harga jual.')
    }
-   const item={id:p?p.id:uid(),resellerPrice,resellerPrices,group,followers,warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
+   const item={id:p?p.id:uid(),external:null,contact,resellerPrice,resellerPrices,group,followers,warranty:warranty.trim(),title,category,description,duration,price,stock,image,normal,promo,badge,auto}
    if(auto)db.pools[item.id]=links
    else delete db.pools[item.id]
    if(p)Object.assign(p,item);else db.products.push(item)

@@ -241,3 +241,18 @@ assert.equal(news.text,'Halo')
 api(manager,'announce',{previous:news.id,text:''})
 assert.equal(api(buyer,'list').announcement,null)
 console.log('Cancellation, quota, broadcast OK')
+
+const bannerImage='data:image/jpeg;base64,/9j/AA=='
+assert.equal(api(buyer,'list').banner,null)
+assert.throws(()=>api(buyer,'banner',{previous:'',image:bannerImage,alt:'Promo'}))
+assert.throws(()=>api(manager,'banner',{previous:'',image:'https://example.org/ad.jpg',alt:'Promo'}))
+assert.throws(()=>api(manager,'banner',{previous:'',image:'data:image/svg+xml;base64,PHN2Zz4=',alt:''}))
+assert.throws(()=>api(manager,'banner',{previous:'',image:bannerImage+'A'.repeat(280000),alt:''}))
+api(manager,'banner',{previous:'',image:bannerImage,alt:'Promo terbaru'})
+const banner=api(buyer,'list').banner
+assert.equal(banner.image,bannerImage)
+assert.equal(banner.alt,'Promo terbaru')
+assert.throws(()=>api(manager,'banner',{previous:'',image:'',alt:''}))
+api(manager,'banner',{previous:banner.id,image:'',alt:''})
+assert.equal(api(buyer,'list').banner,null)
+console.log('Banner validation, owner permission, public loading, conflict protection and rollback passed')

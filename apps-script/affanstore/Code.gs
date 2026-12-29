@@ -181,7 +181,7 @@ function route(b){
   const votes=db.orders.filter(x=>x.status==='Disetujui'&&x.rating)
   return {count:votes.length,average:votes.length?votes.reduce((sum,x)=>sum+x.rating,0)/votes.length:0}
  }
- if(a==='list')return {announcement:db.announcement||null,groups:db.groups,ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
+ if(a==='list')return {banner:db.banner||null,announcement:db.announcement||null,groups:db.groups,ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')
@@ -254,6 +254,14 @@ function route(b){
   return {...summary(o),warranties:(o.lines||[]).filter(x=>x.warranty).map(x=>x.title+" · "+x.warranty),number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invites:o.status==='Disetujui'?o.invites||[]:[],invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
  }
  check(admin)
+ if(a==='banner'){
+  check((db.banner?.id||'')===b.previous,'Banner berubah. Segarkan dashboard.')
+  check(typeof b.image==='string'&&b.image.length<=280000&&(!b.image||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(b.image)),'Gambar banner tidak valid atau terlalu besar.')
+  check(typeof b.alt==='string'&&b.alt.trim().length<=120,'Deskripsi gambar maksimal 120 karakter.')
+  db.banner=b.image?{id:uid(),image:b.image,alt:b.alt.trim()||'Banner Affan Store'}:null
+  save()
+  return true
+ }
  if(a==='announce'){
   check((db.announcement?.id||'')===b.previous,'Pengumuman berubah. Segarkan dashboard.')
   check(typeof b.text==='string'&&b.text.length<=420,'Maksimal 420 karakter.')

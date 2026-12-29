@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert')
 let db='',props={},auth=true
-const ctx={DriveApp:{createFile:(n,v)=>{if(v)db=v;return {getId:()=>'file'}},getFileById:()=>({getBlob:()=>({getDataAsString:()=>db}),setContent:s=>db=s})},Utilities:{getUuid:require('crypto').randomUUID,newBlob:()=>1,base64Decode:()=>[]},MailApp:{sendEmail:()=>{}},CacheService:{getScriptCache:()=>({get:k=>k.startsWith('admin')?(auth?'yes':null):null})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})}}
+const ctx={DriveApp:{createFile:(n,v)=>{if(v)db=v;return {getId:()=>'file'}},getFileById:()=>({getBlob:()=>({getDataAsString:()=>db}),setContent:s=>db=s})},Utilities:{getUuid:require('crypto').randomUUID,newBlob:()=>1,base64Decode:()=>[]},MailApp:{getRemainingDailyQuota:()=>50,sendEmail:()=>{}},CacheService:{getScriptCache:()=>({get:k=>k.startsWith('admin')?(auth?'yes':null):null})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})}}
 const ownerMail='azzamfandy6@gmail.com'
 props['acct:'+ownerMail]=JSON.stringify({email:ownerMail,version:1,uid:'test'})
 ctx.CacheService.getScriptCache=()=>({get:k=>k==='email:'+'a'.repeat(72)?JSON.stringify({email:ownerMail,version:1}):null})
@@ -11,8 +11,14 @@ run('list');run('edit',{rev:0,title:'Spotify',category:'Music',description:'',pr
 const pid=run('list').products[0].id
 auth=false
 const buy=price=>run('order',{price,pid,name:'test',email:'test@example.com',note:'uji'})
-assert.throws(()=>buy(1));const o=buy(20000);assert.throws(()=>buy(20000));assert.throws(()=>run('status',{id:o.id}))
+assert.throws(()=>buy(1));const temp=run('order',{pid,name:'A',price:20000,email:'test@example.com',phone:'628123456789'})
+assert.throws(()=>run('cancel',{id:temp.id,key:'bad'}))
+assert.equal(run('cancel',temp).status,'Dibatalkan')
+assert.equal(run('cancel',temp).status,'Dibatalkan')
+assert.throws(()=>run('proof',{...temp,image:'data:image/jpeg;base64,/9j/AA=='}))
+const o=buy(20000);assert.throws(()=>buy(20000));assert.throws(()=>run('status',{id:o.id}))
 run('proof',{...o,image:'data:image/jpeg;base64,/9j/AA=='})
+assert.throws(()=>run("cancel",o))
 const accept=()=>run('decide',{id:o.id,accept:true})
 assert.throws(accept);auth=true;accept();assert.throws(accept);assert.equal(run('list').products[0].stock,0)
 vm.runInNewContext(fs.readFileSync('../../web/store/index.html','utf8').split('<script>')[1].split('async function jpeg')[0]+';assert.equal(crc16(merchant.slice(0,-4)),merchant.slice(-4));for(const n of [15000,20000,25000])assert(qrisWithAmount(merchant,n).includes("5405"+n))',{assert,window:{},sessionStorage:{},document:{querySelector:()=>({})}})
@@ -164,6 +170,9 @@ const sendOrder={id:paid.id,to:paid.email,expected:'',previous:0}
 assert.throws(()=>api(buyer,'emailOrder',sendOrder))
 assert.throws(()=>api(manager,'emailOrder',{...sendOrder,to:'other@example.org'}))
 assert(api(buyer,'status',paid).delivered)
+ctx.MailApp.getRemainingDailyQuota=()=>0
+assert.throws(()=>api(manager,'emailOrder',sendOrder),/Kuota/)
+ctx.MailApp.getRemainingDailyQuota=()=>10
 api(manager,'emailOrder',sendOrder)
 assert.equal(outgoing.to,paid.email)
 assert.equal(outgoing.name,'Affan Store')
@@ -224,3 +233,11 @@ for(const unit of ['Followers','Views','Likes']){
  assert(result.title.includes('1000 '+unit+' · '+target))
 }
 console.log('Independent tier prices and targets passed')
+
+assert.throws(()=>api(buyer,'announce',{previous:'',text:'test'}))
+api(manager,'announce',{previous:'',text:'Halo'})
+const news=api(buyer,'list').announcement
+assert.equal(news.text,'Halo')
+api(manager,'announce',{previous:news.id,text:''})
+assert.equal(api(buyer,'list').announcement,null)
+console.log('Cancellation, quota, broadcast OK')

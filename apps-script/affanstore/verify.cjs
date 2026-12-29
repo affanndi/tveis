@@ -315,3 +315,35 @@ const googleSession=api('','googleFinish',{state:google.state,code:'mock',verifi
 assert.equal(api(googleSession,'list').user.email,'mock-user@gmail.com')
 assert.throws(()=>api('','googleFinish',{state:google.state,code:'mock',verifier}))
 console.log('Google configuration, OAuth state, PKCE, verified profile and one-time exchange OK (mocked Google)')
+
+{
+ const add=(title,contact,more={})=>api(manager,'edit',{title,category:'Private',description:'',stock:9,duration:'7 hari',image:'',price:1000,contact,rev:listOwner().rev,...more})
+ const pick=title=>listOwner().products.find(p=>p.title===title).id
+ const details={name:'Test',email:'checkout@example.com',phone:'6281200000999'}
+ db=JSON.stringify({...JSON.parse(db),orders:[]})
+ for(const contact of ['email','phone','both']){
+  add(contact,contact)
+  const pid=pick(contact)
+  const submit=(data)=>api('','order',{...data,pid,price:1000})
+  if(contact!=='email')assert.throws(()=>submit({...details,phone:''}))
+  if(contact!=='phone')assert.throws(()=>submit({...details,email:''}))
+  const o=submit({...details,email:contact==='phone'?'':details.email,phone:contact==='email'?'':details.phone})
+  api('','cancel',o)
+ }
+ const mixed={...details,ids:[pick('email'),pick('phone')],price:2000}
+ assert.throws(()=>api('','order',{...mixed,email:''}))
+ assert.throws(()=>api('','order',{...mixed,phone:''}))
+ api('','cancel',api('','order',mixed))
+ const link={url:'https://affanndi.github.io/fayles/',label:'Download sekarang'}
+ assert.throws(()=>add('Unsafe','either',{external:{...link,url:'javascript:void(0)'}}))
+ add('Fayles','either',{external:link})
+ const pid=pick('Fayles')
+ assert.throws(()=>api('','order',{pid,...details,price:0}))
+ assert.throws(()=>api(buyer,'cart',{before:[],ids:[pid]}))
+ assert.equal(api('','list').products.find(x=>x.id===pid).external.url,link.url)
+ add('Fayles','phone',{pid})
+ assert(!listOwner().products.find(x=>x.id===pid).external)
+ api(manager,'announce',{previous:'',text:'Halo',heading:'Promo hari ini'})
+ assert.equal(api('','list').announcement.heading,'Promo hari ini')
+ console.log('Contact combinations, mixed cart, HTTPS links, conversion and announcements passed')
+}

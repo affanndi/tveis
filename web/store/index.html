@@ -248,17 +248,88 @@ article .actions{display:flex;flex-wrap:nowrap;gap:7px;margin-top:auto}
  .actions button[aria-label]{flex-basis:32px;font-size:18px}
  #admin:not(:empty){padding:15px}
 }
+
+/* Compact catalogue */
+body{max-width:1440px}
+#bannerCarousel{position:relative;margin-bottom:8px}
+body.managing #bannerCarousel{display:none}
+#bannerCarousel>header{margin:0;min-height:175px}
+#resellerHero{display:flex;align-items:center;justify-content:space-between;padding:clamp(20px,3vw,38px);border-radius:22px;overflow:hidden;background:#0e594c;color:#fff}
+#resellerHero small,#resellerHero p{color:#e6fff3}
+#resellerHero h1{font-size:clamp(24px,3.5vw,45px);margin:8px 0;letter-spacing:-.04em}
+#resellerHero p{margin:6px 0 13px}
+#resellerHero button{color:#0a5142;background:#e5ffc4;padding:9px 14px}
+#resellerArt svg{width:clamp(65px,15vw,170px);height:auto;transform:rotate(-12deg);color:#dcffa6;opacity:.9}
+#slideDots{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px}
+#slideDots button{width:9px;height:9px;min-height:0;padding:0;background:#d0d9e9;border:0;border-radius:50%}
+#slideDots button[aria-pressed=true]{width:22px;border-radius:8px;background:var(--blue)}
+#slideDots #slideToggle{width:25px;height:25px;background:transparent;color:#50627c;font-size:12px}
+#terms{display:flex;align-items:center;gap:6px;font-weight:650;color:#2445b3}
+#help{width:54px;height:54px;padding:0;display:grid;place-items:center;border-radius:50%}
+#help svg{width:27px;height:27px}
+#cartBtn{display:flex;align-items:center;gap:6px}
+#cartBtn svg,.actions svg{width:19px;height:19px;flex:none}
+.closeDialog{display:grid;place-items:center;width:38px;height:38px;min-width:38px;min-height:38px;padding:0!important;float:right;border-radius:50%!important;background:#f1f4f9;color:#3c4b63;font-size:24px;line-height:1}
+#suggestions{background:#eef3ff;padding:9px 12px;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:12px;font-size:13px}
+#suggestions button{padding:5px 9px;color:#2445b3}
+.resellerTag{display:flex;align-items:center;gap:4px;font-weight:650;color:#536987;background:#f1f5fb;border:0;border-radius:7px;padding:5px 6px;font-size:11px;white-space:normal;text-align:left;margin:4px 0}
+article>.resellerTag{position:static;min-height:0}
+.resellerTag svg{width:13px;height:13px;flex:none}
+.activePrice{color:#0d7652;background:#def5e7}
+.soldCount{color:#587080!important;margin:2px 0!important;font-size:11px!important}
+.resellerRow{padding:13px;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.resellerRow small{display:block;overflow-wrap:anywhere}
+#tierRows .tier{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 32px}
+#tierRows label{min-width:0;font-size:12px}
+#tierRows input{width:100%}
+main{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+article{padding:12px;border-radius:14px}
+article .icon{width:45px;height:45px}
+article h3{font-size:16px;margin-top:8px}
+article p{min-height:0;margin:3px 0 5px}
+article b{font-size:18px}
+article>button:not(.resellerTag){min-height:28px}
+article .actions button{min-height:35px;font-size:12px;padding:7px 4px}
+article .actions button[aria-label]{flex:0 0 35px;display:grid;place-items:center}
+@media(min-width:560px){main{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1050px){main{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}}
+@media(max-width:559px){
+ body{padding:0 8px}
+ main{gap:6px}
+ article{padding:8px;min-width:0;border-radius:12px}
+ article .icon{width:33px;height:33px}
+ article>.row{gap:2px;flex-wrap:wrap}
+ article em{font-size:9px;padding:2px 4px;margin:0}
+ article h3{font-size:13px;line-height:1.24;overflow-wrap:anywhere}
+ article small{font-size:10px;line-height:1.22}
+ article p{display:none}
+ article b{font-size:14px;line-height:1.3}
+ article s{font-size:10px}
+ article .tags span{font-size:9px;padding:2px 4px}
+ article .resellerTag{font-size:9px;line-height:1.25;padding:4px 3px}
+ article .resellerTag svg{width:11px;height:11px}
+ article>button:not(.resellerTag){font-size:10px}
+ article .actions{gap:3px}
+ article .actions button{font-size:10px;min-height:32px}
+ article .actions button[aria-label]{flex-basis:28px}
+ article .actions svg{width:16px;height:16px}
+ #resellerHero{padding:17px;border-radius:16px}
+ #resellerHero p{font-size:12px}
+ #resellerHero button{font-size:12px}
+ #help{width:48px;height:48px}
+}
+@media(max-width:340px){main{gap:4px}article{padding:6px}article .actions{flex-wrap:wrap}article .actions button[aria-label]{flex:1}}
 </style>
 <nav><strong>Affan <span>Store</span><small>Tempatnya langganan aplikasi murah di sini.</small></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
-<aside hidden id="news" role="status"></aside><header class="hero" id="defaultHero">
+<aside hidden id="news" role="status"></aside><div id="bannerCarousel" aria-label="Banner promosi"><header class="hero" id="defaultHero">
 <h1>Temukan aplikasi<span>favoritmu.</span></h1>
 <p>Pilih paket, bayar via QRIS, lalu kirim bukti pembayaran. Proses cepat dan aman.</p>
 <svg aria-hidden="true" viewBox="0 0 420 240" fill="none">
 <g stroke="#ffffff" opacity=".18" transform="rotate(-24 220 120)"><ellipse cx="220" cy="120" rx="257" ry="92"/><ellipse cx="220" cy="120" rx="280" ry="109"/><ellipse cx="220" cy="120" rx="303" ry="126"/></g>
 <defs><linearGradient id="ocean" x2="1" y2="1"><stop stop-color="#00dace"/><stop offset="1" stop-color="#8846ff"/></linearGradient></defs><g transform="translate(88 62) rotate(-12) scale(0.59)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#090909"/><g fill="#e50914" transform="scale(3.25) translate(-12 -12)"><path d="M5.398 0v.006c3.028 8.556 5.37 15.175 8.348 23.596 2.344.058 4.85.398 4.854.398-2.8-7.924-5.923-16.747-8.487-24zm8.489 0v9.63L18.6 22.951c-.043-7.86-.004-15.913.002-22.95zM5.398 1.05V24c1.873-.225 2.81-.312 4.715-.398v-9.22z"/></g></g><g transform="translate(289 54) rotate(14) scale(0.7)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#121212"/><g fill="#1ed760" transform="scale(3.25) translate(-12 -12)"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></g></g><g transform="translate(127 184) rotate(10) scale(0.74)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="#ff0033" transform="scale(3.25) translate(-12 -12)"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></g></g><g transform="translate(348 148) rotate(15) scale(0.62)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#111"/><g fill="#fff" transform="scale(3.25) translate(-12 -12)"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></g></g><g transform="translate(177 93) rotate(-10) scale(1.05)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="url(#ocean)" transform="scale(3.25) translate(-12 -12)"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zM6.962 7.68c.754 0 1.337.549 1.405 1.2.069.583-.171 1.097-.822 1.406-.343.171-.48.172-.549.069-.034-.069 0-.137.069-.206.617-.514.617-.926.548-1.508-.034-.378-.308-.618-.583-.618-1.2 0-2.914 2.674-2.674 4.629.103.754.549 1.646 1.509 1.646.308 0 .65-.103.96-.24.5-.264.799-.47 1.097-.8-.073-.885.704-2.046 1.851-2.046.515 0 .926.205.96.583.068.514-.377.582-.514.582s-.378-.034-.378-.17c-.034-.138.309-.07.275-.378-.035-.206-.24-.274-.446-.274-.72 0-1.131.994-1.029 1.611.035.275.172.549.447.549.205 0 .514-.31.617-.755.068-.308.343-.514.583-.514.102 0 .17.034.205.171v.138c-.034.137-.137.548-.102.651 0 .069.034.171.17.171.092 0 .436-.18.777-.459.117-.59.253-1.298.253-1.357.034-.24.137-.48.617-.48.103 0 .171.034.205.171v.138l-.136.617c.445-.583 1.097-.994 1.508-.994.172 0 .309.102.309.274 0 .103 0 .274-.069.446-.137.377-.309.96-.412 1.474 0 .137.035.274.207.274.171 0 .685-.206 1.096-.754l.007-.004c-.002-.068-.007-.134-.007-.202 0-.411.035-.754.104-.994.068-.274.411-.514.617-.514.103 0 .205.069.205.171 0 .035 0 .103-.034.137-.137.446-.24.857-.24 1.269 0 .24.034.582.102.788 0 .034.035.069.07.069.068 0 .548-.445.89-1.028-.308-.206-.48-.549-.48-.96 0-.72.446-1.097.858-1.097.343 0 .617.24.617.72 0 .308-.103.65-.274.96h.102a.77.77 0 0 0 .584-.24.293.293 0 0 1 .134-.117c.335-.425.83-.74 1.41-.74.48 0 .924.205.959.582.068.515-.378.618-.515.618l-.002-.002c-.138 0-.377-.035-.377-.172 0-.137.309-.068.274-.376-.034-.206-.24-.275-.446-.275-.686 0-1.13.891-1.028 1.611.034.275.171.583.445.583.206 0 .515-.308.652-.754.068-.274.343-.514.583-.514.103 0 .17.034.205.171 0 .069 0 .206-.137.652-.17.308-.171.48-.137.617.034.274.171.48.309.583.034.034.068.102.068.102 0 .069-.034.138-.137.138-.034 0-.068 0-.103-.035-.514-.205-.72-.548-.789-.891-.205.24-.445.377-.72.377-.445 0-.89-.411-.96-.926a1.609 1.609 0 0 1 .075-.649c-.203.13-.422.203-.623.203h-.17c-.447.652-.927 1.098-1.27 1.303a.896.896 0 0 1-.377.104c-.068 0-.171-.035-.205-.104-.095-.152-.156-.392-.193-.667-.481.527-1.145.805-1.453.805-.343 0-.548-.206-.582-.55v-.376c.102-.754.377-1.2.377-1.337a.074.074 0 0 0-.069-.07c-.24 0-1.028.824-1.166 1.373l-.103.445c-.068.309-.377.515-.582.515-.103 0-.172-.035-.206-.172v-.137l.046-.233c-.435.31-.87.508-1.075.508-.308 0-.48-.172-.514-.412-.206.274-.445.412-.754.412-.352 0-.696-.24-.862-.593-.244.275-.523.553-.852.764-.48.309-1.028.549-1.68.549-.582 0-1.097-.309-1.371-.583-.412-.377-.651-.96-.686-1.509-.205-1.68.823-3.84 2.4-4.8.378-.205.755-.343 1.132-.343zm9.77 3.291c-.104 0-.172.172-.172.343 0 .274.137.583.309.755a1.74 1.74 0 0 0 .102-.583c0-.343-.137-.515-.24-.515z"/></g></g><g transform="translate(254 157) rotate(10) scale(0.93)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="#111" transform="scale(3.25) translate(-12 -12)"><path d="M24.189 6.442V2.671l-4.535 2.383V4.91c.002-1.505-1.078-2.411-2.638-2.411H2.64C.993 2.5 0 3.407 0 4.91V8.72L6.354 12 0 15.316v3.8C0 20.595 1 21.5 2.64 21.5h14.373c1.56 0 2.639-.907 2.639-2.382v-.197l4.536 2.409v-3.828L13.64 12 24.19 6.443zM9.982 13.873l7.797 4.083H2.157l7.825-4.083zm7.741-7.828l-7.742 4.057-7.825-4.057h15.567z"></path></g></g></svg></header>
-<header id="customHero" hidden><img alt="Banner Affan Store"></header><div class="trust"><span id="pledge"></span><span class="score"></span><button id="terms" onclick="terms()">Garansi</button></div><div id="admin"></div><div class="catalog"><h2>Katalog produk</h2><small id="visits"></small></div><div id="note" role="status"></div><div id="groups" role="group" aria-label="Kategori layanan"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Jenis akun"></select></section>
-<main></main><button id="help" class="primary" onclick="support()">Ruang bantuan</button><footer><small>Affan Store · Cilacap</small></footer>
-<dialog><button style="float:right" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
+<header id="customHero" hidden><img alt="Banner Affan Store"></header><header id="resellerHero" hidden><div><small>PROGRAM RESELLER</small><h1>Harga khusus reseller<br>lebih murah!</h1><p>Daftar akun, ajukan reseller, dan tunggu persetujuan.</p><button onclick="resellerBox()">Lihat program reseller</button></div><div id="resellerArt" aria-hidden="true"></div></header><div id="slideDots" role="group" aria-label="Pilih banner"><button aria-label="Banner toko" onclick="chooseSlide(0)" aria-pressed="true"></button><button aria-label="Banner reseller" onclick="chooseSlide(1)" aria-pressed="false"></button><button id="slideToggle" onclick="toggleSlides()" aria-label="Jeda banner otomatis">Ⅱ</button></div></div><div class="trust"><span id="pledge"></span><span class="score"></span><span id="terms">Garansi</span></div><div id="admin"></div><div class="catalog"><h2>Katalog produk</h2><small id="visits"></small></div><div id="note" role="status"></div><div id="groups" role="group" aria-label="Kategori layanan"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Jenis akun"></select></section><div id="suggestions" hidden></div>
+<main></main><button id="help" class="primary" onclick="support()" aria-label="Ruang bantuan" title="Ruang bantuan"></button><footer><small>Affan Store · Cilacap</small></footer>
+<dialog><button class="closeDialog" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
 <script src="../vendor/qrcode.min.js"></script>
 <script>
 const apiURL='https://script.google.com/macros/s/AKfycbyKr7WApUiZLbggNER-5yj-kTbGYBsO7sYg1xqdw8QL_jGKzFH4XMgNURzkLMjko3lf/exec', $=s=>document.querySelector(s), box=$('dialog'),wa='https://wa.me/6285875080781?text=',merchant='00020101021126610016ID.CO.SHOPEE.WWW01189360091800227233600208227233600303UMI51440014ID.CO.QRIS.WWW0215ID10264826637170303UMI5204565153033605802ID5910affanstore6007CILACAP61055325362070703A016304F3D6'
@@ -340,6 +411,39 @@ async function call(action,data={}){
  return reply.data
  }finally{document.body.classList.remove('busy')}
 }
+function encodeBase64Url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function googleLogin(button){
+ if(!state.googleEnabled)return alert('Login Google belum diaktifkan. Gunakan email untuk sementara.')
+ button.disabled=true
+ try{
+  const verifier=encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)))
+  const challenge=encodeBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))
+  const result=await call('googleStart',{challenge})
+  const url=new URL(result.url)
+  if(url.origin!=='https://accounts.google.com')throw Error('Alamat login Google tidak valid.')
+  sessionStorage.affanGoogle=JSON.stringify({state:result.state,verifier})
+  location.assign(url.href)
+ }catch(err){alert(err.message);button.disabled=false}
+}
+async function handleGoogleReturn(){
+ const url=new URL(location.href),code=url.searchParams.get('code'),returned=url.searchParams.get('state'),error=url.searchParams.get('error')
+ if(!returned||(!code&&!error))return
+ const googleFlow=JSON.parse(sessionStorage.affanGoogle||'null')
+ delete sessionStorage.affanGoogle
+ ;['code','state','scope','authuser','prompt','error','error_description','hd'].forEach(k=>url.searchParams.delete(k))
+ history.replaceState(null,'',url.pathname+url.search+url.hash)
+ try{
+  if(error||!googleFlow||googleFlow.state!==returned)throw Error('Login Google dibatalkan atau sesi tidak cocok.')
+  token=await call('googleFinish',{code,state:returned,verifier:googleFlow.verifier})
+  sessionStorage.affan=token
+ }catch(err){alert(err.message)}
+}
+function googleSettings(){
+ if(!state.admin)return
+ modal('<h2>Login Google</h2><p>'+(state.googleEnabled?'OAuth telah dikonfigurasi.':'Google belum diaktifkan.')+' Gunakan OAuth client jenis Web application dari project Google Cloud milik toko. Tambahkan redirect URI ini secara persis.</p><p><code>https://affanndi.github.io/tveis/store/</code></p><form><label>OAuth Client ID<input name="client" required maxlength="200" autocomplete="off"></label><label>OAuth Client Secret<input name="secret" type="password" required maxlength="200" autocomplete="off"></label><button class="primary">Aktifkan / perbarui Google</button></form>')
+ const form=$('form')
+ form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;try{await call('googleConfig',{client:form.elements.client.value.trim(),secret:form.elements.secret.value.trim()});form.reset();box.close();await load()}catch(err){alert(err.message)}finally{btn.disabled=false}}
+}
 function login(mode='login',email='',name=''){
  const register=mode==='register',enter=mode==='login',verify=mode==='activate'
  const title=enter?'Masuk':register?'Daftar':verify?'Verifikasi email':'Lupa kata sandi'
@@ -349,7 +453,7 @@ function login(mode='login',email='',name=''){
  (verify?'<small>Periksa inbox dan spam. Kode berlaku 10 menit. Jika email sudah terdaftar, pilih Masuk atau Lupa kata sandi.</small><label>Kode verifikasi<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6"></label>':'')+
  (verify||enter?'<label>'+(verify?'Kata sandi baru':'Kata sandi')+'<input required name="pass" type="password" autocomplete="'+(enter?'current':'new')+'-password" minlength="10" maxlength="128" placeholder="Minimal 10 karakter"></label>':'')+
  '<small role="status"></small><button class="primary">'+(enter?'Masuk':verify?'Simpan kata sandi':'Kirim kode verifikasi')+'</button></form><div class="row">'+
- (enter?'<button onclick="login(\'register\')">Daftar</button><button onclick="login(\'reset\')">Lupa kata sandi</button>':'<button onclick="login()">Kembali ke Masuk</button>')+'</div>')
+ (enter?'<button onclick="login(\'register\')">Daftar</button><button onclick="login(\'reset\')">Lupa kata sandi</button>':'<button onclick="login()">Kembali ke Masuk</button>')+'</div>'+(enter?'<button class="wide googleButton" onclick="googleLogin(this)" '+(!state.googleEnabled?'disabled':'')+'>Masuk dengan Google</button>'+(!state.googleEnabled?'<small>Login Google belum diaktifkan.</small>':''):''))
  const f=$('#authForm'),status=f.querySelector('small[role]')
  f.onsubmit=async e=>{
   e.preventDefault()
@@ -400,6 +504,12 @@ async function load(){
   }
  }
 }
+const lineIcon=(path)=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>'
+const cartIcon=lineIcon('<path d="M3 3h2l2.3 12h12L22 7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>')
+const supportIcon=lineIcon('<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13v3a2 2 0 0 0 2 2h2v-7H5a2 2 0 0 0-2 2Zm18 0v3a2 2 0 0 1-2 2h-2v-7h2a2 2 0 0 1 2 2ZM18 18c0 3-3 4-6 4"/>')
+const tagIcon=lineIcon('<path d="M20 13 11 22 2 13V2h11l9 9-2 2Z"/><circle cx="7.5" cy="7.5" r="1.5"/>')
+$('#help').innerHTML=supportIcon
+$('#resellerArt').innerHTML=tagIcon
 const shield='<svg aria-hidden="true" width="20" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>'
 const tick='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path fill="#1586fa" d="M12 0l3 2 4 .4 1.3 3.5L23 8l-.6 4 .6 4-2.7 2.1-1.3 3.5-4 .4-3 2-3-2-4-.4-1.3-3.5L1 16l.6-4L1 8l2.7-2.1L5 2.4 9 2Z"/><path d="m7 12 3 3 7-7" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>'
 function score(){const r=state.ratings;return r?.count?r.average.toFixed(1).replace('.',',')+' / 5 · '+r.count+' penilaian':'Belum ada penilaian'}
@@ -468,16 +578,35 @@ function announcementBox(){
 function validBanner(image){
  return typeof image==='string'&&image.length<=280000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)
 }
+let slideIndex=0,slidePaused=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches,slideTimer
+function chooseSlide(i){
+ slideIndex=i
+ renderBanner()
+ resetSlides()
+}
+function resetSlides(){
+ clearInterval(slideTimer)
+ if(!slidePaused)slideTimer=setInterval(()=>{
+  if(!document.hidden&&!box.open&&!manage&&!$('#bannerCarousel').matches(':hover,:focus-within')){
+   slideIndex=1-slideIndex;renderBanner()
+  }
+ },6500)
+}
+function toggleSlides(){slidePaused=!slidePaused;renderBanner();resetSlides()}
 function renderBanner(){
  const banner=state.banner,custom=$('#customHero'),standard=$('#defaultHero')
  const image=custom.querySelector('img')
  const active=validBanner(banner?.image)
- standard.hidden=active
- custom.hidden=!active
+ standard.hidden=active||slideIndex===1
+ custom.hidden=!active||slideIndex===1
+ $('#resellerHero').hidden=slideIndex!==1
+ $('#slideDots').querySelectorAll('button').forEach((b,i)=>{if(i<2)b.setAttribute('aria-pressed',i===slideIndex)})
+ $('#slideToggle').textContent=slidePaused?'▶':'Ⅱ'
+ $('#slideToggle').setAttribute('aria-label',slidePaused?'Putar banner otomatis':'Jeda banner otomatis')
  if(active){
   if(image.getAttribute('src')!==banner.image)image.src=banner.image
   image.alt=banner.alt||'Banner Affan Store'
-  image.onerror=()=>{custom.hidden=true;standard.hidden=false}
+  image.onerror=()=>{custom.hidden=true;standard.hidden=slideIndex===1}
  }else image.removeAttribute('src')
 }
 async function prepareBanner(file){
@@ -532,6 +661,49 @@ function bannerBox(){
  form.onsubmit=e=>{e.preventDefault();if(image&&!save.disabled)return publish(image)}
  if(reset)reset.onclick=()=>{if(confirm('Kembalikan tampilan banner bawaan?'))return publish('')}
 }
+function normalizeSearch(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function typoDistance(a,b){
+ const rows=Array.from({length:a.length+1},(_,i)=>[i])
+ for(let j=0;j<=b.length;j++)rows[0][j]=j
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+  rows[i][j]=Math.min(rows[i-1][j]+1,rows[i][j-1]+1,rows[i-1][j-1]+(a[i-1]===b[j-1]?0:1))
+  if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])rows[i][j]=Math.min(rows[i][j],rows[i-2][j-2]+1)
+ }
+ return rows[a.length][b.length]
+}
+function searchMatches(){
+ const q=normalizeSearch($('#query').value).slice(0,90),area=$('#suggestions')
+ const candidates=state.products.filter(p=>(!activeGroup||(p.group||groupNames()[0])===activeGroup)&&(!$('#filter').value||$('#filter').value===p.category))
+ const exact=candidates.filter(p=>normalizeSearch(p.title+' '+p.category).includes(q))
+ area.hidden=true
+ if(exact.length||q.length<3)return new Set(exact.map(p=>p.id||p.title))
+ const ranked=candidates.map(p=>({p,score:Math.min(...[normalizeSearch(p.title),...normalizeSearch(p.title).split(' ')].map(t=>typoDistance(q,t)))})).filter(x=>x.score<=(q.length>5?2:1)).sort((a,b)=>a.score-b.score).slice(0,6)
+ if(ranked.length){
+  area.hidden=false
+  area.innerHTML='<span>Maksud kamu?</span> '+ranked.map((x,i)=>'<button data-match="'+i+'">'+esc(x.p.title)+'</button>').join('')
+  area.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#query').value=ranked[Number(b.dataset.match)].p.title;render()})
+ }
+ return new Set(ranked.map(x=>x.p.id||x.p.title))
+}
+function resellerTag(p){
+ if(manage)return '<small class="resellerTag">'+(p.resellerPrice||p.resellerPrices?.some(Boolean)?'Harga reseller diatur':'Harga reseller belum diatur')+'</small>'
+ if(p.resellerActive)return '<small class="resellerTag activePrice">'+tagIcon+'Harga reseller</small>'
+ if(state.resellerStatus==='approved')return '<small class="resellerTag">Harga reseller belum tersedia</small>'
+ return '<button class="resellerTag" onclick="resellerBox()">'+tagIcon+(state.resellerStatus==='pending'?'Menunggu ACC':'Harga reseller')+'</button>'
+}
+function resellerBox(){
+ if(!state.user){modal('<h2>Harga khusus reseller</h2><p>Masuk atau daftar akun dahulu. Setelah permohonan disetujui, harga khusus tampil otomatis pada produk yang memiliki harga reseller.</p><button class="primary wide" onclick="login()">Masuk / Daftar</button>');return}
+ if(state.admin)return resellerManage()
+ const status=state.resellerStatus
+ modal('<h2>Program reseller</h2><p>'+ (status==='approved'?'Akun reseller disetujui. Harga khusus berlaku otomatis pada produk yang tersedia.':status==='pending'?'Permohonan sedang menunggu persetujuan pemilik toko.':status==='rejected'?'Permohonan sebelumnya belum disetujui. Kamu bisa mengajukan kembali.':'Ajukan akun reseller untuk mendapatkan harga khusus setelah disetujui pemilik toko.')+'</p>'+(status==='pending'||status==='approved'?'':'<button class="primary wide" id="applyReseller">Ajukan reseller</button>'))
+ if($('#applyReseller'))$('#applyReseller').onclick=async e=>{e.currentTarget.disabled=true;try{await call('resellerApply');await load();resellerBox()}catch(err){alert(err.message);if($('#applyReseller'))$('#applyReseller').disabled=false}}
+}
+function resellerManage(){
+ if(!state.admin)return
+ const rows=state.resellers||[]
+ modal('<h2>Persetujuan reseller</h2><p>Atur akses harga reseller untuk akun terdaftar.</p>'+ (rows.length?rows.map((r,i)=>'<div class="resellerRow"><b>'+esc(r.name)+'</b><small>'+esc(r.email)+'</small><p>'+({pending:'Menunggu ACC',approved:'Aktif',rejected:'Ditolak / dicabut'}[r.status]||r.status)+'</p><div class="row">'+(r.status!=='approved'?'<button class="primary" data-reseller="'+i+'" data-status="approved">ACC</button>':'')+(r.status!=='rejected'?'<button data-reseller="'+i+'" data-status="rejected">'+(r.status==='approved'?'Cabut akses':'Tolak')+'</button>':'')+'</div></div>').join(''):'<p>Belum ada permohonan.</p>'))
+ document.querySelectorAll('[data-reseller]').forEach(btn=>btn.onclick=async()=>{const r=rows[Number(btn.dataset.reseller)];if(!confirm('Ubah akses reseller '+r.email+'?'))return;btn.disabled=true;try{await call('resellerDecide',{uid:r.uid,version:r.version,status:btn.dataset.status});await load();resellerManage()}finally{btn.disabled=false}})
+}
 function render(){
  showNews()
  renderBanner()
@@ -539,28 +711,29 @@ function render(){
 
  drawGroups()
  $('.trust .score').textContent=score()
- $('#terms').textContent='Garansi'
+ $('#terms').innerHTML=shield+'Garansi'
  document.body.classList.toggle("managing",manage)
  cartCount()
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
- $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="groupsBox()">Kategori layanan</button><button onclick="categoriesBox()">Jenis akun</button><button onclick="sourceBook()">Catatan pemasok</button><button onclick="counterBox()">Kunjungan</button><button onclick="bannerBox()">Banner beranda</button><button onclick="announcementBox()">Pengumuman</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
- $('main').innerHTML=state.products.map((p,i)=>(activeGroup&&(p.group||groupNames()[0])!==activeGroup)||($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em class="'+(p.available?'':'sold')+'">'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+(p.followers?'Mulai ':'')+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
+ $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="groupsBox()">Kategori layanan</button><button onclick="categoriesBox()">Jenis akun</button><button onclick="sourceBook()">Catatan pemasok</button><button onclick="counterBox()">Kunjungan</button><button onclick="bannerBox()">Banner beranda</button><button onclick="announcementBox()">Pengumuman</button><button onclick="resellerManage()">Reseller (' +(state.resellers||[]).filter(x=>x.status==='pending').length+')</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="googleSettings()">Login Google</button><button onclick="logout()">Keluar</button></div>':''
+ const matchedProducts=searchMatches()
+ $('main').innerHTML=state.products.map((p,i)=>(activeGroup&&(p.group||groupNames()[0])!==activeGroup)||($('#filter').value&&$('#filter').value!==p.category)||!matchedProducts.has(p.id||p.title)?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em class="'+(p.available?'':'sold')+'">'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-(p.retailPrice||p.price))/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p><small class="soldCount">'+(p.sold||0).toLocaleString('id-ID')+' terjual</small>'+((p.retailPrice||p.normal)?'<s>'+money(p.retailPrice||p.normal)+'</s>':'')+'<b>'+(p.followers?'Mulai ':'')+money(p.price)+'</b>'+resellerTag(p)+'<button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>'+cartIcon+'</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
 }
 $('#query').oninput=$('#filter').onchange=render
 function profileBox(){
- modal('<h2>Akun saya</h2><b>@'+esc(state.user.login)+'</b><p>'+esc(state.user.email)+'</p><div class="stack"><button onclick="historyBox()">Riwayat pesanan</button><button onclick="cartBox()">Keranjang saya</button><button onclick="support()">'+(state.admin?'Chat pelanggan':'Riwayat bantuan')+'</button><button onclick="logout()">Keluar</button></div>')
+ modal('<h2>Akun saya</h2><b>@'+esc(state.user.login)+'</b><p>'+esc(state.user.email)+'</p><div class="stack"><button onclick="historyBox()">Riwayat pesanan</button><button onclick="cartBox()">Keranjang saya</button><button onclick="resellerBox()">Program reseller</button><button onclick="support()">'+(state.admin?'Chat pelanggan':'Riwayat bantuan')+'</button><button onclick="logout()">Keluar</button></div>')
 }
 function priceList(p){
  const cfg=p.followers
  if(!cfg?.prices)return ''
- return '<div class="priceList">'+cfg.steps.map((n,j)=>'<div><span>'+n.toLocaleString('id-ID')+' '+cfg.unit+'</span><b>'+money(cfg.prices[j])+'</b></div>').join('')+'</div>'
+ return '<div class="priceList">'+cfg.steps.map((n,j)=>'<div><span>'+n.toLocaleString('id-ID')+' '+cfg.unit+'</span><b>'+(p.retailTiers?.[j]&&p.retailTiers[j]!==cfg.prices[j]?'<s>'+money(p.retailTiers[j])+'</s> ':'')+money(cfg.prices[j])+'</b></div>').join('')+'</div>'
 }
 function details(i){
  const p=state.products[i]
- modal(seller()+'<div class="detailPic">'+icon(p)+'</div><h2>'+esc(p.title)+'</h2><div class="row"><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><em>Stok '+p.available+'</em></div><p>'+esc(p.description?.trim()||('Paket '+p.title+' kategori '+p.category+' untuk '+p.duration+'.'))+'</p>'+priceList(p)+warranty(p.warranty)+'<h3>'+(p.followers?'Mulai ':'')+(p.normal?'<s>'+money(p.normal)+'</s> ':'')+money(p.price)+'</h3>'+(state.demo?'':'<button class="wide" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>+ Keranjang</button>')+'<button class="primary wide" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>')
+ modal(seller()+'<div class="detailPic">'+icon(p)+'</div><h2>'+esc(p.title)+'</h2><div class="row"><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><em>Stok '+p.available+'</em></div><p>'+esc(p.description?.trim()||('Paket '+p.title+' kategori '+p.category+' untuk '+p.duration+'.'))+'</p>'+'<small>'+ (p.sold||0).toLocaleString('id-ID')+' terjual</small>'+priceList(p)+warranty(p.warranty)+'<h3>'+(p.followers?'Mulai ':'')+((p.retailPrice||p.normal)?'<s>'+money(p.retailPrice||p.normal)+'</s> ':'')+money(p.price)+'</h3>'+resellerTag(p)+(state.demo?'':'<button class="wide" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>'+cartIcon+' Keranjang</button>')+'<button class="primary wide" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>')
 }
-function cartCount(){$('#cartBtn').textContent='Keranjang ('+cart.length+')'}
+function cartCount(){$('#cartBtn').innerHTML=cartIcon+'<span>Keranjang ('+cart.length+')</span>'}
 function basket(){
  return cart.map(id=>state.products.find(p=>p.id===id)).filter(Boolean)
 }
@@ -901,7 +1074,7 @@ function edit(i){
  '<label>Kategori layanan<select name="group">'+groupNames().map(n=>'<option '+(n===(p.group||activeGroup)?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label><label><input type="checkbox" name="social" '+(p.followers?'checked':'')+'> Paket sosial media</label>'+
  '<fieldset id="socialConfig"><legend>Harga per paket</legend><label>Jenis layanan<select name="unit"><option>Followers</option><option>Views</option><option>Likes</option></select></label><small>Setiap baris adalah satu pilihan. Isi harga total paket dalam rupiah. Satu paket memakai satu stok.</small><div id="tierRows"></div><button type="button" id="addTier">+ Tambah paket</button><small>Harga termurah tampil di katalog. Promo harga coret berlaku untuk harga awal tersebut.</small>'+(p.followers&&!p.followers.prices?'<p>Setelah disimpan, pembeli hanya bisa memilih paket di atas. Jumlah bebas akan dinonaktifkan.</p>':'')+'</fieldset>'+
  '<label>Jenis akun / layanan<select required name="category"><option value="">Pilih kategori</option>'+categories().map(c=>'<option '+(c===p.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><button type="button" id="newCategory">+ Kategori baru</button>'+
- field('duration','Durasi paket')+field('warranty','Ketentuan garansi (opsional)','text',false,200)+field('price','Harga jual / bayar (Rp)','number')+
+ field('duration','Durasi paket')+field('warranty','Ketentuan garansi (opsional)','text',false,200)+field('price','Harga jual / bayar (Rp)','number')+field('resellerPrice','Harga khusus reseller (Rp, opsional)','number',false)+
  '<fieldset><legend>Promo dan label</legend>'+field('normal','Harga sebelum diskon (opsional)','number',false)+field('promo','Nama promo (default Promo)','text',false,32)+field('badge','Label tambahan, misalnya Terlaris','text',false,32)+'<small>Isi harga sebelum diskon untuk menampilkan harga coret dan persentase potongan.</small></fieldset>'+
  '<fieldset><legend>Pengiriman</legend><label><input name="auto" type="checkbox" '+(p.auto?'checked':'')+'> Kirim link otomatis saat ACC</label><div id="manualStock">'+field('stock','Stok total','number')+'</div><div id="queue"><label>Link tersisa · satu HTTPS per baris<textarea rows="6" name="links" autocomplete="off" spellcheck="false">'+esc((state.pools?.[p.id]||[]).join('\n'))+'</textarea></label><b id="totalLinks"></b><p>Link paling atas diberikan saat ACC dan keluar dari stok. Gunakan undangan sekali pakai dari penyedia. Toko tidak bisa mencabut undangan di aplikasi asal.</p></div></fieldset>'+
  '<label>Deskripsi<textarea name="description" maxlength="800">'+esc(p.description)+'</textarea></label><button class="primary">Simpan</button></form>'+(p.id?'<button id="remove">Hapus produk</button>':''))
@@ -910,12 +1083,13 @@ function edit(i){
  el.stock.value=p.stock
  const tierRows=$('#tierRows'),addTier=$('#addTier')
  el.unit.value=p.followers?.unit||'Followers'
- function rowTier(qty='',amount=''){
+ function rowTier(qty='',amount='',discount=''){
   const row=document.createElement('div')
   row.className='tier'
-  row.innerHTML='<label>Jumlah<input required type="number" min="1" max="1000000" placeholder="100"></label><label>Harga (Rp)<input required type="number" min="1" max="10000000" placeholder="5000"></label><button type="button" aria-label="Hapus paket">×</button>'
+  row.innerHTML='<label>Jumlah<input required type="number" min="1" max="1000000" placeholder="100"></label><label>Harga (Rp)<input required type="number" min="1" max="10000000" placeholder="5000"></label><label>Reseller (Rp)<input type="number" min="0" max="10000000" placeholder="Opsional"></label><button type="button" aria-label="Hapus paket">×</button>'
   row.querySelectorAll('input')[0].value=qty
   row.querySelectorAll('input')[1].value=amount
+  row.querySelectorAll('input')[2].value=discount
   row.querySelector('button').onclick=()=>{
    if(tierRows.children.length===1)return alert('Sisakan satu paket.')
    row.remove();addTier.disabled=false
@@ -925,11 +1099,12 @@ function edit(i){
  }
  addTier.onclick=()=>rowTier()
  const cfg=p.followers
- if(cfg)cfg.steps.forEach((qty,i)=>rowTier(qty,cfg.prices?.[i]??Math.ceil(p.price*qty/cfg.steps[0])))
+ if(cfg)cfg.steps.forEach((qty,i)=>rowTier(qty,cfg.prices?.[i]??Math.ceil(p.price*qty/cfg.steps[0]),p.resellerPrices?.[i]||''))
  else rowTier(100)
  const socialMode=()=>{
   const on=el.social.checked
   $('#socialConfig').hidden=$('#socialConfig').disabled=!on
+  el.resellerPrice.disabled=el.resellerPrice.closest('label').hidden=on
   el.price.disabled=el.price.closest('label').hidden=on
   el.duration.required=el.category.required=!on
   el.duration.closest('label').hidden=el.category.closest('label').hidden=$('#newCategory').hidden=on
@@ -989,10 +1164,10 @@ function edit(i){
   const steps=pairs.map(x=>x[0]),prices=pairs.map(x=>x[1])
   if(new Set(steps).size!==steps.length)return alert('Jumlah paket tidak boleh sama.')
   followers={steps,prices,unit:el.unit.value,custom:false,max:steps[steps.length-1]}
-  d.category=el.unit.value;d.duration=steps.length+' pilihan paket';d.price=Math.min(...prices)
+  d.category=el.unit.value;d.duration=steps.length+' pilihan paket';d.price=Math.min(...prices);d.resellerPrices=pairs.map(x=>x[2]||0)
  }
  activeGroup=''
- change('edit',{...d,followers,pid:p.id,image,price:+d.price,normal:+d.normal,stock:+d.stock,auto,links})}
+ change('edit',{...d,followers,pid:p.id,image,price:+d.price,normal:+d.normal,resellerPrice:+d.resellerPrice||0,stock:+d.stock,auto,links})}
 }
 function mailControl(o,i){
  if(o.status!=='Disetujui')return ''
@@ -1063,23 +1238,46 @@ async function sourceBook(){
  catch(error){if(active())pane.textContent=error.message}
 }
 function ordersBox(){
- modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor, nama, atau jenis akun">'+state.orders.map((o,i)=>'<div class="entry"><hr>'+orderLines(o)+'<b>Total · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,[o.email,o.phone].filter(Boolean).join(' · '),o.note||"",o.rating?'★ '+o.rating+'/5':'',o.invite?'Link sudah dikirim':state.products.some(p=>p.auto&&(o.lines||[o]).some(x=>x.pid===p.id))&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status==='Disetujui'?(o.delivered?'Pembayaran berhasil · Data akun terkirim':'Pembayaran berhasil · Data akun diproses'):o.status].join('\n'))+'</p><div class="row">'+mailControl(o,i)+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
+ modal('<h2>Pesanan masuk</h2><input id="findOrder" placeholder="Cari nomor, nama, atau jenis akun">'+state.orders.map((o,i)=>'<div class="entry"><hr><b>'+((o.lines||[o]).length)+' item'+(o.reseller?' · Reseller':'')+'</b>'+orderLines(o)+'<b>Total · '+money(o.price)+'</b><p>'+esc([o.number||o.id,new Date(o.time).toLocaleString('id-ID'),o.name,[o.email,o.phone].filter(Boolean).join(' · '),o.note||"",o.rating?'★ '+o.rating+'/5':'',o.invite?'Link sudah dikirim':state.products.some(p=>p.auto&&(o.lines||[o]).some(x=>x.pid===p.id))&&o.status==='Diperiksa'?'ACC akan mengirim satu link':'',o.status==='Bayar'&&o.until<Date.now()?'Kedaluwarsa':o.status==='Disetujui'?(o.delivered?'Pembayaran berhasil · Data akun terkirim':'Pembayaran berhasil · Data akun diproses'):o.status].join('\n'))+'</p><div class="row">'+mailControl(o,i)+(o.proof?'<a target="_blank" rel="noopener" href="https://drive.google.com/open?id='+encodeURIComponent(o.proof)+'">Bukti</a>':'')+(['Diperiksa','Disetujui'].includes(o.status)?'<button onclick="writeNote('+i+')">'+(o.delivery?'Edit catatan':'Tambah catatan')+'</button>':'')+(o.status==='Diperiksa'?'<button class="green" onclick="decide('+i+',true)">ACC</button><button onclick="decide('+i+',false)">Tolak</button>':'')+'</div></div>').join(''))
  $('#findOrder').oninput=e=>document.querySelectorAll('.entry').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()))
 }
 function writeNote(i){
  const o=state.orders[i],published=o.status==='Disetujui'
- modal('<h2>Keterangan akun</h2><b>'+esc(o.number||o.id)+'</b>'+orderLines(o)+'<p>'+esc(o.name)+' · '+esc(o.email||o.phone)+'</p><form><label>Jenis akun, masa aktif dan cara mengakses layanan<textarea rows="6" name="delivery" maxlength="2000" placeholder="Tulis petunjuk aktivasi atau link undangan. Hindari kata sandi pribadi.">'+esc(o.delivery)+'</textarea></label><small>'+(published?'Perubahan langsung terlihat saat pembeli membuka pesanan.':'Pesan hanya terlihat oleh pembeli setelah ACC.')+' Jangan kirim sandi atau OTP.</small><p><label><input type="checkbox" name="ready" '+(o.deliveryReady!==false?'checked':'')+'> Data semua akun sudah lengkap. Tandai terkirim setelah pembayaran disetujui.</label></p><section class="delivery"><b>Pratinjau</b><p id="messagePreview"></p></section><button class="primary">'+(published?'Simpan untuk pembeli':'Simpan draf')+'</button><button type="button" onclick="ordersBox()">Kembali</button></form>')
+ modal('<h2>Keterangan akun</h2><b>'+esc(o.number||o.id)+'</b>'+orderLines(o)+'<p>'+esc(o.name)+' · '+esc(o.email||o.phone)+'</p><form><label>Jenis akun, masa aktif dan cara mengakses layanan<textarea rows="6" name="delivery" maxlength="2000" placeholder="Tulis petunjuk aktivasi atau link undangan. Hindari kata sandi pribadi.">'+esc(o.delivery)+'</textarea></label><small>'+(published?'Perubahan langsung terlihat saat pembeli membuka pesanan.':'Pesan hanya terlihat oleh pembeli setelah ACC.')+' Jangan kirim sandi atau OTP.</small><p><label><input type="checkbox" name="ready" '+(o.deliveryReady!==false?'checked':'')+'> Data semua akun sudah lengkap. Tandai terkirim setelah pembayaran disetujui.</label></p><section class="delivery"><b>Pratinjau</b><p id="messagePreview"></p></section><button class="primary" value="web">'+(published?'Simpan di riwayat pesanan':'Simpan draf')+'</button>'+(published&&o.email?'<button type="submit" value="email">Simpan &amp; kirim email</button>':'')+'<button type="button" onclick="ordersBox()">Kembali</button></form>')
  const form=$('form'),field=form.elements.delivery
  field.oninput=()=>$('#messagePreview').innerHTML=linkNote(field.value)
  field.oninput()
  form.onsubmit=async e=>{
   e.preventDefault()
   if(!field.value.trim()&&o.delivery&&!confirm('Hapus catatan ini?'))return
-  await call('delivery',{id:o.id,delivery:field.value,ready:form.elements.ready.checked,previous:o.delivery||'',expected:o.status})
-  await load()
-  if(state.admin)ordersBox()
+  const send=e.submitter?.value==='email'
+  if(send&&(!field.value.trim()||!form.elements.ready.checked)){alert('Lengkapi catatan dan centang data akun sudah lengkap.');return}
+  if(send&&!confirm('Simpan dan kirim salinan ke '+o.email+'?'))return
+  form.querySelectorAll('button').forEach(b=>b.disabled=true)
+  try{
+   const deliveryResult=await call('delivery',{id:o.id,delivery:field.value,ready:form.elements.ready.checked,previous:o.delivery||'',expected:o.status})
+   if(send){
+    try{await call('emailOrder',{id:o.id,to:o.email,previous:deliveryResult.emailedAt||0,expected:field.value.trim()});alert('Catatan tersimpan dan email diproses Google.')}
+    catch(err){alert('Catatan sudah tersimpan di riwayat. Email gagal: '+err.message)}
+   }
+   await load()
+   if(state.admin)ordersBox()
+  }finally{form.querySelectorAll('button').forEach(b=>b.disabled=false)}
  }
 }
 function decide(i,accept){const auto=state.products.some(p=>p.auto&&(state.orders[i].lines||[state.orders[i]]).some(x=>x.pid===p.id));if(confirm(accept?'Dana sudah masuk dan cocok dengan mutasi?'+(auto?' Link diberikan untuk tiap item otomatis.':''):'Tolak pesanan ini?'))change('decide',{id:state.orders[i].id,accept})}
-load().catch(e=>$('#note').textContent='Gagal memuat toko. '+e.message)
+resetSlides()
+handleGoogleReturn().then(load).catch(e=>$('#note').textContent='Gagal memuat toko. '+e.message)
+let refreshing=false
+setInterval(async()=>{
+ if(refreshing||document.hidden||box.open||manage||state.demo||!state.products.length)return
+ refreshing=true
+ try{
+  const latest=await call('list',{visit:false})
+  if(box.open||manage)return
+  if(token&&!latest.user){await load();return}
+  state={...state,...latest};if(latest.user)cart=latest.cart
+  render()
+ }catch(e){}finally{refreshing=false}
+},30000)
 </script></html>

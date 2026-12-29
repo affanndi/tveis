@@ -177,16 +177,87 @@ button,article{transition:transform .18s,box-shadow .18s,background-color .18s}
 button:active{transform:scale(.96)}
 @media(hover:hover){article:hover{transform:translateY(-3px);box-shadow:0 10px 26px #17275215}}
 }
+
+/* Refined storefront and banner editor */
+body{background:#f4f6fa;color:#172033;max-width:1240px;padding:0 clamp(14px,4vw,52px)}
+nav{background:#f4f6faf2;min-height:68px;gap:9px;border-bottom:1px solid #e4e8f0;margin-bottom:16px}
+nav strong{font-weight:780;letter-spacing:-1.1px}
+nav button,#cartBtn{font-size:13px;white-space:nowrap}
+.hero,#customHero{border-radius:22px;overflow:hidden;margin:0 0 13px;box-shadow:0 7px 24px #1a2b6410}
+.hero{background:#1937b2;padding:clamp(22px,4vw,46px)}
+.hero h1{letter-spacing:-.055em;line-height:1.08}
+#customHero{background:white;border:1px solid #e1e6ef}
+#customHero img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain}
+body.managing #customHero,body.managing .trust{display:none}
+.trust{border-radius:16px;padding:12px 16px;gap:10px;font-size:13px}
+.trust #terms{font-size:13px;border:1px solid #d9e2f4;background:#f8faff;color:#2445b3;padding:6px 15px;border-radius:9px}
+#pledge{font-weight:600}
+.catalog{margin:26px 0 12px}
+.catalog h2{font-size:22px;font-weight:750}
+#groups{gap:7px;padding:4px 0 10px}
+#groups button{border-radius:12px;background:white;border-color:#e0e5ee;padding:10px 15px}
+#groups button[aria-pressed=true]{background:#233bc5;color:white}
+#query,section select{box-shadow:0 2px 5px #18274405}
+main{gap:14px}
+article{border-radius:18px;border:1px solid #e1e6ef;box-shadow:0 3px 12px #1f2e5005;padding:19px}
+article>.row{justify-content:space-between;flex-wrap:nowrap;align-items:flex-start}
+article .icon{width:50px;height:50px;border-radius:13px}
+article h3{font-size:19px;font-weight:700;letter-spacing:-.4px;margin-top:12px}
+article small{font-size:13px}
+article p{font-size:13px;line-height:1.5;min-height:2.9em}
+article b{font-size:21px;letter-spacing:-.4px}
+article>button{position:static;text-align:left;min-height:30px;padding:3px 0;margin:0 0 7px;color:#394b99}
+article .actions{display:flex;flex-wrap:nowrap;gap:7px;margin-top:auto}
+.actions button{min-width:0;white-space:normal}
+.actions button[aria-label]{flex:0 0 42px;border-radius:10px}
+#admin:not(:empty){margin:12px 0 25px;border-radius:20px;padding:22px;background:#fff;box-shadow:0 4px 16px #1c2f6508}
+#admin .row button{background:#f7f9fd;border-color:#e2e7f1;color:#253253}
+#admin .row button.green{background:var(--blue);border-color:transparent;color:white}
+#admin .row button:hover{border-color:#98a9ef}
+#bannerForm{display:grid;gap:12px}
+#bannerForm label{display:block;margin:0}
+#bannerForm input{margin:6px 0 0}
+#bannerPreview{background:#f3f6fb;border:1px solid #dce3ef;border-radius:14px;overflow:hidden;min-height:90px;display:grid;place-items:center}
+#bannerPreview img{width:100%;height:auto;max-height:260px;object-fit:contain;display:block}
+.bannerPlaceholder{padding:24px 12px;color:#66738b;font-size:13px;text-align:center}
+.bannerUpload{padding:12px;border:1px dashed #b7c6e6;border-radius:12px;background:#f9fbff}
+.bannerUpload input{max-width:100%;font-size:12px}
+#bannerMessage{margin:0;font-size:13px;color:#355297}
+#bannerMessage:empty{display:none}
+#resetBanner{color:#455676}
+@media(min-width:900px){main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){
+ nav{gap:4px;margin-bottom:12px;padding:10px 0}
+ nav button,#cartBtn{font-size:12px;padding:9px 6px}
+ .hero,#customHero{border-radius:16px;margin-bottom:10px}
+ .hero h1{font-size:clamp(22px,5.4vw,34px)}
+ .hero p{max-width:100%;line-height:1.45}
+ #customHero img{max-height:220px}
+ .trust{gap:9px;padding:10px 12px}
+ #pledge{width:100%;order:0;padding:0 0 8px;border:0;border-bottom:1px solid var(--line);font-size:11px}
+ .trust #terms{font-size:12px;padding:5px 11px}
+ .catalog h2{font-size:20px}
+ main{gap:9px}
+ article{padding:12px;border-radius:15px}
+ article .icon{width:43px;height:43px}
+ article h3{font-size:16px}
+ article p,article small{font-size:12px}
+ article b{font-size:18px}
+ article .actions{gap:5px}
+ .actions button{font-size:12px;flex:1}
+ .actions button[aria-label]{flex-basis:32px;font-size:18px}
+ #admin:not(:empty){padding:15px}
+}
 </style>
 <nav><strong>Affan <span>Store</span><small>Tempatnya langganan aplikasi murah di sini.</small></strong><button id="cartBtn" onclick="cartBox()">Keranjang</button><button onclick="historyBox()">Pesanan</button><button id="profile" hidden onclick="profileBox()">Akun</button><button id="account" hidden></button></nav>
-<aside hidden id="news" role="status"></aside><header class="hero">
+<aside hidden id="news" role="status"></aside><header class="hero" id="defaultHero">
 <h1>Temukan aplikasi<span>favoritmu.</span></h1>
 <p>Pilih paket, bayar via QRIS, lalu kirim bukti pembayaran. Proses cepat dan aman.</p>
 <svg aria-hidden="true" viewBox="0 0 420 240" fill="none">
 <g stroke="#ffffff" opacity=".18" transform="rotate(-24 220 120)"><ellipse cx="220" cy="120" rx="257" ry="92"/><ellipse cx="220" cy="120" rx="280" ry="109"/><ellipse cx="220" cy="120" rx="303" ry="126"/></g>
 <defs><linearGradient id="ocean" x2="1" y2="1"><stop stop-color="#00dace"/><stop offset="1" stop-color="#8846ff"/></linearGradient></defs><g transform="translate(88 62) rotate(-12) scale(0.59)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#090909"/><g fill="#e50914" transform="scale(3.25) translate(-12 -12)"><path d="M5.398 0v.006c3.028 8.556 5.37 15.175 8.348 23.596 2.344.058 4.85.398 4.854.398-2.8-7.924-5.923-16.747-8.487-24zm8.489 0v9.63L18.6 22.951c-.043-7.86-.004-15.913.002-22.95zM5.398 1.05V24c1.873-.225 2.81-.312 4.715-.398v-9.22z"/></g></g><g transform="translate(289 54) rotate(14) scale(0.7)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#121212"/><g fill="#1ed760" transform="scale(3.25) translate(-12 -12)"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></g></g><g transform="translate(127 184) rotate(10) scale(0.74)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="#ff0033" transform="scale(3.25) translate(-12 -12)"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></g></g><g transform="translate(348 148) rotate(15) scale(0.62)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#111"/><g fill="#fff" transform="scale(3.25) translate(-12 -12)"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></g></g><g transform="translate(177 93) rotate(-10) scale(1.05)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="url(#ocean)" transform="scale(3.25) translate(-12 -12)"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zM6.962 7.68c.754 0 1.337.549 1.405 1.2.069.583-.171 1.097-.822 1.406-.343.171-.48.172-.549.069-.034-.069 0-.137.069-.206.617-.514.617-.926.548-1.508-.034-.378-.308-.618-.583-.618-1.2 0-2.914 2.674-2.674 4.629.103.754.549 1.646 1.509 1.646.308 0 .65-.103.96-.24.5-.264.799-.47 1.097-.8-.073-.885.704-2.046 1.851-2.046.515 0 .926.205.96.583.068.514-.377.582-.514.582s-.378-.034-.378-.17c-.034-.138.309-.07.275-.378-.035-.206-.24-.274-.446-.274-.72 0-1.131.994-1.029 1.611.035.275.172.549.447.549.205 0 .514-.31.617-.755.068-.308.343-.514.583-.514.102 0 .17.034.205.171v.138c-.034.137-.137.548-.102.651 0 .069.034.171.17.171.092 0 .436-.18.777-.459.117-.59.253-1.298.253-1.357.034-.24.137-.48.617-.48.103 0 .171.034.205.171v.138l-.136.617c.445-.583 1.097-.994 1.508-.994.172 0 .309.102.309.274 0 .103 0 .274-.069.446-.137.377-.309.96-.412 1.474 0 .137.035.274.207.274.171 0 .685-.206 1.096-.754l.007-.004c-.002-.068-.007-.134-.007-.202 0-.411.035-.754.104-.994.068-.274.411-.514.617-.514.103 0 .205.069.205.171 0 .035 0 .103-.034.137-.137.446-.24.857-.24 1.269 0 .24.034.582.102.788 0 .034.035.069.07.069.068 0 .548-.445.89-1.028-.308-.206-.48-.549-.48-.96 0-.72.446-1.097.858-1.097.343 0 .617.24.617.72 0 .308-.103.65-.274.96h.102a.77.77 0 0 0 .584-.24.293.293 0 0 1 .134-.117c.335-.425.83-.74 1.41-.74.48 0 .924.205.959.582.068.515-.378.618-.515.618l-.002-.002c-.138 0-.377-.035-.377-.172 0-.137.309-.068.274-.376-.034-.206-.24-.275-.446-.275-.686 0-1.13.891-1.028 1.611.034.275.171.583.445.583.206 0 .515-.308.652-.754.068-.274.343-.514.583-.514.103 0 .17.034.205.171 0 .069 0 .206-.137.652-.17.308-.171.48-.137.617.034.274.171.48.309.583.034.034.068.102.068.102 0 .069-.034.138-.137.138-.034 0-.068 0-.103-.035-.514-.205-.72-.548-.789-.891-.205.24-.445.377-.72.377-.445 0-.89-.411-.96-.926a1.609 1.609 0 0 1 .075-.649c-.203.13-.422.203-.623.203h-.17c-.447.652-.927 1.098-1.27 1.303a.896.896 0 0 1-.377.104c-.068 0-.171-.035-.205-.104-.095-.152-.156-.392-.193-.667-.481.527-1.145.805-1.453.805-.343 0-.548-.206-.582-.55v-.376c.102-.754.377-1.2.377-1.337a.074.074 0 0 0-.069-.07c-.24 0-1.028.824-1.166 1.373l-.103.445c-.068.309-.377.515-.582.515-.103 0-.172-.035-.206-.172v-.137l.046-.233c-.435.31-.87.508-1.075.508-.308 0-.48-.172-.514-.412-.206.274-.445.412-.754.412-.352 0-.696-.24-.862-.593-.244.275-.523.553-.852.764-.48.309-1.028.549-1.68.549-.582 0-1.097-.309-1.371-.583-.412-.377-.651-.96-.686-1.509-.205-1.68.823-3.84 2.4-4.8.378-.205.755-.343 1.132-.343zm9.77 3.291c-.104 0-.172.172-.172.343 0 .274.137.583.309.755a1.74 1.74 0 0 0 .102-.583c0-.343-.137-.515-.24-.515z"/></g></g><g transform="translate(254 157) rotate(10) scale(0.93)"><rect x="-50" y="-43" width="100" height="100" rx="24" fill="#0b166a" opacity=".3"/><rect x="-50" y="-50" width="100" height="100" rx="24" fill="#fff"/><g fill="#111" transform="scale(3.25) translate(-12 -12)"><path d="M24.189 6.442V2.671l-4.535 2.383V4.91c.002-1.505-1.078-2.411-2.638-2.411H2.64C.993 2.5 0 3.407 0 4.91V8.72L6.354 12 0 15.316v3.8C0 20.595 1 21.5 2.64 21.5h14.373c1.56 0 2.639-.907 2.639-2.382v-.197l4.536 2.409v-3.828L13.64 12 24.19 6.443zM9.982 13.873l7.797 4.083H2.157l7.825-4.083zm7.741-7.828l-7.742 4.057-7.825-4.057h15.567z"></path></g></g></svg></header>
-<div class="trust"><span id="pledge"></span><span class="score"></span><button id="terms" onclick="terms()">Info garansi</button></div><div class="catalog"><h2>Katalog produk</h2><small id="visits"></small></div><div id="note" role="status"></div><div id="groups" role="group" aria-label="Kategori layanan"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Jenis akun"></select></section>
-<div id="admin"></div><main></main><button id="help" class="primary" onclick="support()">Ruang bantuan</button><footer><small>Affan Store · Cilacap</small></footer>
+<header id="customHero" hidden><img alt="Banner Affan Store"></header><div class="trust"><span id="pledge"></span><span class="score"></span><button id="terms" onclick="terms()">Garansi</button></div><div id="admin"></div><div class="catalog"><h2>Katalog produk</h2><small id="visits"></small></div><div id="note" role="status"></div><div id="groups" role="group" aria-label="Kategori layanan"></div><section><input id="query" type="search" placeholder="Cari aplikasi…" aria-label="Cari aplikasi"><select id="filter" aria-label="Jenis akun"></select></section>
+<main></main><button id="help" class="primary" onclick="support()">Ruang bantuan</button><footer><small>Affan Store · Cilacap</small></footer>
 <dialog><button style="float:right" onclick="box.close()" aria-label="Tutup">×</button><div id="body"></div></dialog>
 <script src="../vendor/qrcode.min.js"></script>
 <script>
@@ -394,18 +465,86 @@ function announcementBox(){
  }
  if(n)$('#withdraw').onclick=()=>{if(confirm('Tarik pengumuman dari toko?'))return post('')}
 }
+function validBanner(image){
+ return typeof image==='string'&&image.length<=280000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)
+}
+function renderBanner(){
+ const banner=state.banner,custom=$('#customHero'),standard=$('#defaultHero')
+ const image=custom.querySelector('img')
+ const active=validBanner(banner?.image)
+ standard.hidden=active
+ custom.hidden=!active
+ if(active){
+  if(image.getAttribute('src')!==banner.image)image.src=banner.image
+  image.alt=banner.alt||'Banner Affan Store'
+  image.onerror=()=>{custom.hidden=true;standard.hidden=false}
+ }else image.removeAttribute('src')
+}
+async function prepareBanner(file){
+ if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Pilih gambar JPG, PNG, atau WebP.')
+ if(file.size>10*1024*1024)throw Error('Ukuran berkas maksimal 10 MB.')
+ const bitmap=await createImageBitmap(file).catch(()=>{throw Error('Gambar tidak bisa dibaca. Coba berkas lain.')})
+ try{
+  const canvas=document.createElement('canvas'),scale=Math.min(1,1440/bitmap.width,600/bitmap.height)
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale))
+  const context=canvas.getContext('2d')
+  context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height)
+  context.imageSmoothingQuality='high';context.drawImage(bitmap,0,0,canvas.width,canvas.height)
+  for(const quality of [.9,.82,.72,.62,.5,.38]){
+   const uri=canvas.toDataURL('image/jpeg',quality)
+   if(validBanner(uri))return uri
+  }
+  throw Error('Gambar masih terlalu besar setelah dikompres. Coba ukuran yang lebih kecil.')
+ }finally{bitmap.close()}
+}
+function bannerBox(){
+ if(!state.admin)return
+ const old=state.banner
+ let image=validBanner(old?.image)?old.image:'',version=0
+ modal('<h2>Banner beranda</h2><p>Ganti banner utama dengan gambar promo atau desain tokomu sendiri.</p><form id="bannerForm"><div id="bannerPreview" aria-live="polite"></div><label class="bannerUpload">Pilih gambar banner<input id="bannerFile" type="file" accept="image/jpeg,image/png,image/webp"></label><small>JPG, PNG atau WebP hingga 10 MB. Disarankan 1200 × 400 piksel agar pas di HP dan desktop. Gambar akan diperkecil otomatis tanpa dipotong.</small><label>Deskripsi gambar (opsional)<input name="alt" maxlength="120" placeholder="Contoh: Promo langganan akhir tahun" value="'+esc(old?.alt||'')+'"></label><p id="bannerMessage" role="status"></p><button class="primary" id="saveBanner" '+(!image?'disabled':'')+'>Simpan banner</button>'+(old?'<button type="button" id="resetBanner">Kembalikan banner bawaan</button>':'')+'</form>')
+ const form=$('#bannerForm'),file=$('#bannerFile'),save=$('#saveBanner'),message=$('#bannerMessage'),preview=$('#bannerPreview'),reset=$('#resetBanner')
+ function paint(){
+  preview.innerHTML=image?'<img alt="Pratinjau banner" src="'+image+'">':'<div class="bannerPlaceholder">Banner bawaan sedang digunakan</div>'
+  save.disabled=!image
+ }
+ paint()
+ file.onchange=async()=>{
+  const current=++version
+  if(!file.files[0]){paint();return}
+  save.disabled=true;message.textContent='Memproses gambar…'
+  try{
+   const result=await prepareBanner(file.files[0])
+   if(current!==version||!form.isConnected)return
+   image=result;message.textContent='Gambar siap disimpan.'
+  }catch(err){
+   if(current!==version||!form.isConnected)return
+   message.textContent=err.message
+  }
+  if(current===version&&form.isConnected)paint()
+ }
+ async function publish(next){
+  save.disabled=file.disabled=true
+  if(reset)reset.disabled=true
+  message.textContent='Menyimpan banner…'
+  try{await change('banner',{previous:old?.id||'',image:next,alt:form.elements.alt.value.trim()})}
+  catch(err){message.textContent=err.message;save.disabled=!image;file.disabled=false;if(reset)reset.disabled=false}
+ }
+ form.onsubmit=e=>{e.preventDefault();if(image&&!save.disabled)return publish(image)}
+ if(reset)reset.onclick=()=>{if(confirm('Kembalikan tampilan banner bawaan?'))return publish('')}
+}
 function render(){
  showNews()
+ renderBanner()
  $('#pledge').innerHTML=shield+'Belanja aman &amp; amanah · Pesanan bisa dilacak'
 
  drawGroups()
  $('.trust .score').textContent=score()
- $('#terms').innerHTML=shield+'Info garansi'
+ $('#terms').textContent='Garansi'
  document.body.classList.toggle("managing",manage)
  cartCount()
  const orders=state.orders||[],approved=orders.filter(o=>o.status==='Disetujui')
  $('#account').textContent=state.admin?(manage?'Katalog':'Dashboard'):'Masuk / Daftar'
- $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="groupsBox()">Kategori layanan</button><button onclick="categoriesBox()">Jenis akun</button><button onclick="sourceBook()">Catatan pemasok</button><button onclick="counterBox()">Kunjungan</button><button onclick="announcementBox()">Pengumuman</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
+ $('#admin').innerHTML=manage?'<h2>Dashboard</h2><p>'+approved.length+' penjualan · '+money(approved.reduce((n,o)=>n+o.price,0))+' pendapatan</p><div class="row"><button class="green" onclick="edit()">+ Produk</button><button onclick="groupsBox()">Kategori layanan</button><button onclick="categoriesBox()">Jenis akun</button><button onclick="sourceBook()">Catatan pemasok</button><button onclick="counterBox()">Kunjungan</button><button onclick="bannerBox()">Banner beranda</button><button onclick="announcementBox()">Pengumuman</button><button onclick="inbox()">Chat</button><button onclick="ordersBox()">Pesanan ('+orders.filter(o=>o.status==='Diperiksa').length+')</button><button onclick="change(\'toggle\')">'+(state.open?'Tutup':'Buka')+' toko</button><button onclick="load()">Segarkan</button><button onclick="logout()">Keluar</button></div>':''
  $('main').innerHTML=state.products.map((p,i)=>(activeGroup&&(p.group||groupNames()[0])!==activeGroup)||($('#filter').value&&$('#filter').value!==p.category)||!p.title.toLowerCase().includes($('#query').value.toLowerCase())?'':'<article><div class="row"><div onclick="details('+i+')">'+icon(p)+'</div>'+'<em class="'+(p.available?'':'sold')+'">'+(p.available?'Stok '+p.available:'Habis')+'</em></div><div class="tags">'+(p.normal?'<span>'+esc(p.promo||'Promo')+' −'+Math.floor(100*(p.normal-p.price)/p.normal)+'%</span>':'')+(p.badge?'<span class="special">'+esc(p.badge)+'</span>':'')+'</div><h3 onclick="details('+i+')">'+esc(p.title)+'</h3><small>'+esc(p.category)+' · '+esc(p.duration)+'</small><p>'+esc(p.description)+'</p>'+(p.normal?'<s>'+money(p.normal)+'</s>':'')+'<b>'+(p.followers?'Mulai ':'')+money(p.price)+'</b><button onclick="details('+i+')">Lihat detail</button><div class="actions">'+(manage?'<button onclick="edit('+i+')">Edit · Stok total '+p.stock+'</button>':'<button class="primary" onclick="buy('+i+')" '+(!state.demo&&(!state.open||!p.available)?'disabled':'')+'>Beli sekarang</button>'+(state.demo?'':'<button aria-label="Tambah ke keranjang" onclick="alter('+i+',1)" '+(!p.available?'disabled':'')+'>＋</button>'))+'</div></article>').join('')||'Belum ada produk yang cocok.'
 }
 $('#query').oninput=$('#filter').onchange=render

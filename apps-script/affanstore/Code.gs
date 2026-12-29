@@ -181,7 +181,7 @@ function route(b){
   const votes=db.orders.filter(x=>x.status==='Disetujui'&&x.rating)
   return {count:votes.length,average:votes.length?votes.reduce((sum,x)=>sum+x.rating,0)/votes.length:0}
  }
- if(a==='list')return {groups:db.groups,ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
+ if(a==='list')return {announcement:db.announcement||null,groups:db.groups,ratings:ratings(),user,cart,mine:mine(),room:accountId&&!admin?(db.rooms.find(r=>r.accountId===accountId)||{}).id:null,categories:db.categories,visits:db.visits,adjusted:!!db.adjusted,hidden:!!db.hidden,pools:admin?db.pools:undefined,open:db.open,products,admin,rev:db.rev,orders:admin?db.orders.map(o=>({...o,delivered:complete(o)})):[]}
  const p=db.products.find(x=>x.id===b.pid),o=db.orders.find(x=>x.id===b.id)
  if(a==='lookup'){
   check(typeof b.number==='string'&&typeof b.pin==='string')
@@ -218,12 +218,21 @@ function route(b){
   check(total===b.price&&total<=10000000,'Periksa harga atau batas pembayaran Rp10 juta.')
   const {email='',phone='',note=''}=b
   check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&typeof note==='string'&&note.length<=300&&typeof email==='string'&&typeof phone==='string'&&
-    ((/^628\d{7,12}$/.test(phone)&&!email)||(!phone&&validContactEmail(email))),'Periksa data pembeli.')
-  check(!db.orders.some(x=>((phone&&x.phone===phone)||(email&&x.email.toLowerCase()===email.toLowerCase()))&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
+    ((/^628\d{7,12}$/.test(phone)&&(!email||validContactEmail(email)))||(!phone&&validContactEmail(email))),'Periksa data pembeli.')
+  check(!db.orders.some(x=>((phone&&x.phone===phone)||(email&&(x.email||'').toLowerCase()===email.toLowerCase()))&&x.until>now&&x.status==='Bayar'),'Masih ada pesanan aktif. Buka Pesanan.')
   check(db.orders.filter(x=>x.time>now-60000).length<15,'Silakan coba lagi nanti.')
   const item={number:'AF-'+uid().slice(0,8).toUpperCase()+'-'+(db.orders.length+1),id:uid(),key:uid(),accountId,lines,pid:lines[0].pid,title:lines.map(x=>x.title).join(' + '),price:total,name:b.name,email,phone,note,status:'Bayar',time:now,until:now+900000}
   if(user&&b.ids)db.carts[accountId]=[]
   db.orders.unshift(item);save();return item
+ }
+ if(a==='cancel'){
+  check(o&&o.key&&o.key===b.key&&(!o.accountId||o.accountId===accountId),'Periksa kode akses atau masuk dengan akun pembeli.')
+  if(o.status==='Dibatalkan')return summary(o)
+  check(o.status==='Bayar'&&o.until>now&&!o.proof,'Pesanan sudah berubah. Periksa status terbaru.')
+  o.status='Dibatalkan'
+  o.cancelledAt=now
+  save()
+  return summary(o)
  }
  if(a==='rate'){
   check(o&&o.key===b.key&&o.status==='Disetujui'&&(!o.accountId||o.accountId===accountId),'Masuk dengan akun pembeli atau periksa pesanan.')
@@ -245,6 +254,13 @@ function route(b){
   return {...summary(o),warranties:(o.lines||[]).filter(x=>x.warranty).map(x=>x.title+" · "+x.warranty),number:o.number,status:o.status,until:o.until,title:o.title,price:o.price,mailFailed:o.mailFailed,invites:o.status==='Disetujui'?o.invites||[]:[],invite:o.status==='Disetujui'?o.invite||'':'',delivery:o.status==='Disetujui'?o.delivery||'':''}
  }
  check(admin)
+ if(a==='announce'){
+  check((db.announcement?.id||'')===b.previous,'Pengumuman berubah. Segarkan dashboard.')
+  check(typeof b.text==='string'&&b.text.length<=420,'Maksimal 420 karakter.')
+  db.announcement=b.text.trim()?{id:uid(),text:b.text.trim(),time:now}:null
+  save()
+  return true
+ }
  if(a==='emailOrder'){
   check(o&&complete(o)&&validContactEmail(o.email),'Periksa email, pembayaran, dan data akun.')
   check(o.email===b.to&&(o.emailedAt||0)===b.previous&&(o.delivery||'')===b.expected,'Pesanan berubah. Segarkan Dashboard.')
@@ -252,8 +268,14 @@ function route(b){
   const detail=items(o).map(x=>[x.title,x.category,x.warranty?'Garansi · '+x.warranty:''].filter(Boolean).join(' · ')).join('\n')
   const links=o.invites?.length?o.invites.map(x=>x.title+'\n'+x.url).join('\n\n'):o.invite
   const body=['Pembayaran berhasil. Data akun sudah tersedia di Pesanan Saya.', 'Nomor pesanan · '+(o.number||o.id), detail,'Total · Rp'+o.price.toLocaleString('id-ID'),links?'Link undangan\n'+links:'',o.delivery?'Data akun dan petunjuk aktivasi\n'+o.delivery:'','Simpan informasi ini untukmu sendiri. Jangan bagikan link undangan, kata sandi, atau kode verifikasi.','Terima kasih sudah mempercayai Affan Store untuk berlangganan aplikasi pilihanmu. Semoga layanannya bermanfaat!'].filter(Boolean).join('\n\n')
+  check(MailApp.getRemainingDailyQuota()>0,'Kuota email Google habis. Coba lagi setelah kuota tersedia.')
   try{customerEmail(o.email,'Pesanan '+(o.number||o.id)+' berhasil dikirim',body)}
-  catch(err){throw Error('Email gagal dikirim. Periksa alamat dan kuota pengiriman.')}
+  catch(err){
+   const msg=String(err.message)
+   if(/authorization|permission/i.test(msg))throw Error('Periksa izin pengiriman email Apps Script.')
+   if(/quota|limit|too many/i.test(msg))throw Error('Batas pengiriman Google tercapai. Coba lagi nanti.')
+   throw Error('Google gagal memproses email. Periksa alamat tujuan lalu coba lagi.')
+  }
   o.emailedAt=now
  }else if(a==='delivery'){
   check(o&&['Diperiksa','Disetujui'].includes(o.status),'Status pesanan berubah.')

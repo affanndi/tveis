@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080f">
+<meta name="description" content="Tveis — semua tools dalam satu aplikasi: unduh video & audio sosmed tanpa watermark, lihat profil publik, edit gambar, video, audio, dan PDF.">
+<title>Tveis</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true"></div>
+
+<div class="shell">
+  <!-- ============ SIDEBAR (desktop) / NAV BAWAH (HP) ============ -->
+  <aside class="side">
+    <div class="brand"><span class="logo-mark" data-logo></span><span class="wordmark">tveis</span></div>
+    <nav class="nav" id="nav">
+      <button class="on" data-v="v-dl"><span data-i="download"></span><em>Download</em></button>
+      <button data-v="v-tools"><span data-i="grid"></span><em>Alat</em></button>
+      <button data-v="v-stalk"><span data-i="search"></span><em>Profil</em></button>
+      <button data-v="v-acct"><span data-i="user"></span><em>Akun</em></button>
+      <button data-v="v-admin" class="admin-only hidden"><span data-i="shield"></span><em>Admin</em></button>
+    </nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div class="brand m-only"><span class="logo-mark" data-logo></span><span class="wordmark">tveis</span></div>
+      <h2 class="top-title d-only" id="topTitle">Download</h2>
+      <div class="grow"></div>
+      <span class="plan-pill hidden" id="planPill"></span>
+      <button class="icon-btn" id="themeBtn" aria-label="Ganti tema"></button>
+      <button class="acct-btn guest" id="acctBtn" aria-label="Akun"><span class="av"></span><span class="nm">Masuk</span></button>
+    </header>
+
+    <div id="announce"></div>
+
+    <!-- ============ UNDUH ============ -->
+    <section class="view on" id="v-dl" data-title="Download">
+      <div class="hero">
+        <span class="eyebrow">Download sosmed</span>
+        <h1>Download <span class="gt">tanpa watermark</span></h1>
+        <p>Tempel link dari TikTok, Instagram, YouTube, X, Facebook, RedNote, Pinterest, Threads, Reddit, Bilibili, Vimeo, Bluesky, atau link video/gambar apa pun.</p>
+      </div>
+      <div class="card glow">
+        <div class="input-wrap big">
+          <span class="lead-ic" data-i="link"></span>
+          <input class="input" id="dlUrl" placeholder="Tempel link di sini…" inputmode="url" autocomplete="off">
+          <button class="inline-btn" id="pasteBtn"><span data-i="clip"></span>Tempel</button>
+        </div>
+        <div class="dl-row">
+          <div class="seg" id="dlMode">
+            <button data-v="video" class="on"><span data-i="video"></span>Video / Foto</button>
+            <button data-v="audio"><span data-i="music"></span>Audio</button>
+          </div>
+          <button class="btn primary" id="dlGo"><span data-i="download"></span>Download</button>
+        </div>
+        <div class="plat-strip" id="dlChips"></div>
+      </div>
+      <div id="dlOut"></div>
+
+      <div class="sec-head"><div class="section-title">Riwayat</div><button class="link-btn" id="histClear2">Hapus</button></div>
+      <div class="hist" id="hist"></div>
+    </section>
+
+    <!-- ============ TOOLS ============ -->
+    <section class="view" id="v-tools" data-title="Alat">
+      <div class="hero">
+        <span class="eyebrow">Diproses di perangkatmu</span>
+        <h1>Alat <span class="gt">serba bisa</span></h1>
+        <p>Lebih dari 110 alat untuk pelajar, pekerja, UMKM, keamanan, dan sehari-hari. Sebagian besar diproses di perangkatmu.</p>
+      </div>
+      <div class="tool-bar">
+        <div class="input-wrap"><span class="lead-ic" data-i="search"></span><input class="input" id="toolQ" placeholder="Cari alat… (mis. kompres, pdf, qr)" autocomplete="off"></div>
+        <div class="filter-chips" id="toolCats"></div>
+      </div>
+      <div id="toolList"></div>
+      <div class="empty hidden" id="toolEmpty">Alat tidak ditemukan.</div>
+    </section>
+
+    <!-- ============ STALK ============ -->
+    <section class="view" id="v-stalk" data-title="Profil">
+      <div class="hero">
+        <span class="eyebrow">Khusus member</span>
+        <h1>Lihat <span class="gt">profil publik</span></h1>
+        <p>Cukup masukkan username. Tanpa login ke sosmed, tanpa jejak di akunmu.</p>
+      </div>
+      <div id="stalkLock"></div>
+      <div class="card glow" id="stalkForm">
+        <div class="plat-grid" id="stalkPlat"></div>
+        <label class="lbl">Username</label>
+        <div class="input-wrap">
+          <span class="lead-ic">@</span>
+          <input class="input" id="stalkUser" placeholder="contoh: natgeo" autocomplete="off" autocapitalize="off">
+          <button class="inline-btn" id="stalkPaste"><span data-i="clip"></span>Tempel</button>
+        </div>
+        <button class="btn primary block" id="stalkGo"><span data-i="search"></span>Cari profil</button>
+      </div>
+      <div id="stalkOut"></div>
+    </section>
+
+    <!-- ============ AKUN (dashboard pengguna + setelan) ============ -->
+    <section class="view" id="v-acct" data-title="Akun">
+      <div id="acctMain"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-h"><span data-i="sun"></span><b>Tampilan</b></div>
+          <div class="seg" id="setTheme" style="margin-top:12px">
+            <button data-v="dark">Gelap</button><button data-v="light">Terang</button><button data-v="auto">Otomatis</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><span data-i="trash"></span><b>Data di perangkat</b></div>
+          <div class="row" style="margin-top:12px"><button class="btn" id="clearHist">Hapus riwayat download</button></div>
+        </div>
+      </div>
+      <div class="card" id="updCard">
+        <div class="card-h"><span data-i="info"></span><b>Tentang</b></div>
+        <div class="note" id="about"></div>
+        <button class="btn block hidden" id="updBtn"></button>
+      </div>
+      <div class="footer">Dibuat oleh <b>Affandi Ahnaf Bahtiar</b><br>Gunakan untuk konten milikmu atau yang boleh diunduh. Hormati hak cipta dan privasi orang lain.</div>
+    </section>
+
+    <!-- ============ ADMIN ============ -->
+    <section class="view" id="v-admin" data-title="Dashboard admin">
+      <div class="hero">
+        <span class="eyebrow">Admin</span>
+        <h1>Dashboard <span class="gt">admin</span></h1>
+        <p>Kelola pengguna, hadiahkan Pro, buat kode hadiah, dan atur pengumuman.</p>
+      </div>
+      <div class="seg tabs" id="admTabs">
+        <button data-v="overview" class="on">Ringkasan</button>
+        <button data-v="orders">Pembayaran</button>
+        <button data-v="pricing">Harga &amp; flash sale</button>
+        <button data-v="features">Fitur</button>
+        <button data-v="users">Pengguna</button>
+        <button data-v="codes">Kode hadiah</button>
+        <button data-v="settings">Pengaturan</button>
+        <button data-v="log">Log</button>
+      </div>
+      <div id="admBody"></div>
+    </section>
+  </main>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"><div class="inner"><div class="grab"></div><div id="sheetBody"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="icons.js"></script>
+<script src="app.js"></script>
+<script src="tools2.js"></script>
+<script src="tools3.js"></script>
+<script src="tools4.js"></script>
+<script src="tools5.js"></script>
+<script src="tools6.js"></script>
+<script src="tools.js"></script>
+<script src="shop.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
